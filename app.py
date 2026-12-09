@@ -296,6 +296,22 @@ def api_options():
                     "transitions": list(core.TRANSITIONS)})
 
 
+# Online, the free writer refuses the server, so the visitor's browser asks it instead:
+# the page gets the prompt here, sends it to the writer, and hands the answer back to be checked.
+@app.post("/api/story/prompt")
+def api_story_prompt():
+    d = request.get_json()
+    prompt, scenes = core.story_request(d.get("idea"), d.get("scenes", 6), d.get("language", "English"),
+                                        d.get("style", "Cinematic"))
+    return jsonify({"prompt": prompt, "scenes": scenes})
+
+
+@app.post("/api/story/check")
+def api_story_check():
+    d = request.get_json()
+    return jsonify({"story": core.story_from_text(d.get("text"), d.get("scenes", 6), d.get("language", ""))})
+
+
 @app.post("/api/story")
 def api_story():
     d = request.get_json()

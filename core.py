@@ -228,6 +228,10 @@ def download_video(url, mode="video", quality="best", playlist=False, subtitles=
     except yt_dlp.utils.DownloadError as e:
         msg = re.sub(r"\x1b\[[0-9;]*m", "", str(e)).replace("ERROR: ", "")
         low = msg.lower()
+        if "not a bot" in low:
+            raise UserError(YT_BLOCKED if ONLINE else
+                            "YouTube asked to confirm you're not a bot: choose your browser under "
+                            "'Use my login from' and try again.") from e
         if "cookie" in low and browser:
             raise UserError(f"Could not read your {browser.title()} login. Close {browser.title()} "
                             "completely and try again, or choose Firefox.") from e
@@ -240,6 +244,8 @@ def download_video(url, mode="video", quality="best", playlist=False, subtitles=
             raise UserError(f"Could not read your {browser.title()} login ({e}). Close the browser "
                             "completely and try again, or choose Firefox.") from e
         raise
+    if (not info or not files) and ONLINE and re.search(r"youtu\.?be", url):
+        raise UserError(YT_BLOCKED)
     if not info:
         raise UserError("Nothing was downloaded from this link.")
     extras = []
@@ -254,6 +260,12 @@ def download_video(url, mode="video", quality="best", playlist=False, subtitles=
 
 def glob_escape(s):
     return re.sub(r"([\[\]?*])", r"[\1]", s)
+
+
+# The online version runs on a server, and YouTube asks servers to prove they are not a bot.
+ONLINE = os.environ.get("PUBLIC_MODE") == "1"
+YT_BLOCKED = ("YouTube blocks downloads on the online version. Download YouTube videos with the app on "
+              "your own computer; TikTok, Facebook and other sites work here.")
 
 
 def download_many(text, progress=NOOP, **kw):
@@ -573,12 +585,27 @@ def _check_story(data, scenes, language=""):
     return out
 
 
-def write_story(idea, scenes=6, language="English", style="Cinematic", progress=NOOP):
+def story_request(idea, scenes=6, language="English", style="Cinematic"):
+    """The writer's prompt and the scene count, checked."""
     idea = (idea or "").strip()
     if not idea:
         raise UserError("Type a story idea first, e.g. 'a lost puppy finds its way home'.")
     scenes = max(2, min(int(scenes), 20))
-    prompt = story_prompt(idea, scenes, language, style)
+    return story_prompt(idea, scenes, language, style), scenes
+
+
+def story_from_text(text, scenes, language=""):
+    """A story the visitor's browser got from the free writer (the online server is blocked there)."""
+    text = re.sub(r"^```(?:json)?|```$", "", (text or "").strip()).strip()
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        raise UserError("The AI writer returned a story in the wrong shape. Try again.") from e
+    return _check_story(data, max(2, min(int(scenes), 20)), language)
+
+
+def write_story(idea, scenes=6, language="English", style="Cinematic", progress=NOOP):
+    prompt, scenes = story_request(idea, scenes, language, style)
     key = load_settings().get("anthropic_key", "")
     progress(0.1, "Writing the story with Claude" if key else "Writing the story")
     data = _story_claude(prompt, key) if key else _story_free(prompt, progress)
