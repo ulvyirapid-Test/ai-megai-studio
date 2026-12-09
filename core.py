@@ -338,11 +338,26 @@ def make_srt(cues):
                    for i, (a, b, t) in enumerate(cues, 1))
 
 
+KHMER_VOICES = {"Female": "km-KH-SreymomNeural", "Male": "km-KH-PisethNeural"}
+
+
+def voice_for_text(text, voice):
+    """A voice of another language cannot read Khmer script (it returns no audio):
+    mostly-Khmer text gets the Khmer voice of the same gender instead."""
+    letters = [c for c in text if c.isalpha()]
+    khmer = sum("ក" <= c <= "៿" for c in letters)
+    if voice.startswith("km-") or not letters or khmer < len(letters) / 2:
+        return voice
+    gender = next((v["gender"] for v in list_voices() if v["id"] == voice), "Female")
+    return KHMER_VOICES.get(gender, KHMER_VOICES["Female"])
+
+
 def edge_speak(text, voice, rate=0, pitch=0, path=None, progress=NOOP, srt=False):
     if not (text or "").strip():
         raise UserError("Type some text first.")
     if voice not in {v["id"] for v in list_voices()}:
         raise UserError(f"The voice '{voice}' is not available. Pick another voice.")
+    voice = voice_for_text(text, voice)
     path = Path(path or out() / "voice" / f"tts_{stamp()}.mp3")
     chunks = split_text(text)
     parts = [path.with_name(f"{path.stem}_part{i:03d}.mp3") for i in range(len(chunks))]
@@ -393,6 +408,9 @@ def edge_speak(text, voice, rate=0, pitch=0, path=None, progress=NOOP, srt=False
         raise
     except Exception as e:  # noqa: BLE001
         print(f"edge-tts failed: {e!r}", flush=True)
+        if type(e).__name__ == "NoAudioReceived":
+            raise UserError("This voice could not read the text. Pick a voice in the same language "
+                            "as the text (for Khmer: km-KH).") from e
         raise UserError("The voice service did not answer. Check your internet connection and "
                         "try again, or pick another voice.") from e
     finally:
