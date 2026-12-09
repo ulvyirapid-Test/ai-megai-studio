@@ -273,5 +273,23 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(any(core.load_settings().get(k) for k in core.SETTING_KEYS))
 
 
+class VoiceForTextTests(unittest.TestCase):
+    def setUp(self):
+        self._v = core._VOICES
+        core._VOICES = [{"id": "zu-ZA-ThembaNeural", "gender": "Male", "locale": "zu-ZA"},
+                        {"id": "en-US-AriaNeural", "gender": "Female", "locale": "en-US"}]
+
+    def tearDown(self):
+        core._VOICES = self._v
+
+    def test_khmer_text_gets_a_khmer_voice(self):
+        self.assertEqual(core.voice_for_text("សួស្តី ពិភពលោក", "zu-ZA-ThembaNeural"), "km-KH-PisethNeural")
+        self.assertEqual(core.voice_for_text("សួស្តី", "en-US-AriaNeural"), "km-KH-SreymomNeural")
+
+    def test_other_text_keeps_its_voice(self):
+        self.assertEqual(core.voice_for_text("Hello world", "en-US-AriaNeural"), "en-US-AriaNeural")
+        self.assertEqual(core.voice_for_text("សួស្តី", "km-KH-SreymomNeural"), "km-KH-SreymomNeural")
+
+
 if __name__ == "__main__":
     unittest.main()
