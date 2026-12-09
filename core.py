@@ -5,6 +5,7 @@ callback raises ``Cancelled`` when the user presses Stop, so calling it often al
 makes the work stoppable.
 """
 import asyncio
+import contextvars
 import json
 import os
 import re
@@ -21,6 +22,26 @@ from PIL import Image
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "output"
+# Public (shared server) mode: each visitor works in their own folder with their own keys.
+# app.py sets these per request; worker threads run in a copy of the request's context.
+_user_out = contextvars.ContextVar("user_out", default=None)
+_user_keys = contextvars.ContextVar("user_keys", default=None)
+
+
+def out():
+    """The output folder of whoever is using the studio right now."""
+    return _user_out.get() or OUT
+
+
+def use_folder(folder, keys=None):
+    """Public mode: send this request's (and its jobs') files to `folder`, using `keys`."""
+    folder = Path(folder)
+    for sub in LIBRARY_DIRS + ("_work", "_uploads"):
+        (folder / sub).mkdir(parents=True, exist_ok=True)
+    _user_out.set(folder)
+    _user_keys.set(dict(keys or {}))
+
+
 LIBRARY_DIRS = ("downloads", "voice", "clone", "movies")
 for sub in (*LIBRARY_DIRS, "_work", "_uploads"):
     (OUT / sub).mkdir(parents=True, exist_ok=True)
@@ -48,6 +69,9 @@ def stamp():
 
 
 def load_settings():
+    keys = _user_keys.get()
+    if keys is not None:  # public mode: the visitor's own keys, sent by their browser
+        return {k: keys.get(k, "") for k in SETTING_KEYS}
     if SETTINGS_FILE.exists():
         try:
             return json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
@@ -150,7 +174,7 @@ def download_video(url, mode="video", quality="best", playlist=False, subtitles=
         if browser not in BROWSERS:
             raise UserError("Unknown browser.")
         opts["cookiesfrombrowser"] = (browser,)
-    folder = OUT / "downloads" / ("%(playlist_title).60s" if playlist else "")
+    folder = out() / "downloads" / ("%(playlist_title).60s" if playlist else "")
     if mode == "audio":
         opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio", "preferredcodec": "mp3",
@@ -307,7 +331,7 @@ def edge_speak(text, voice, rate=0, pitch=0, path=None, progress=NOOP, srt=False
         raise UserError("Type some text first.")
     if voice not in {v["id"] for v in list_voices()}:
         raise UserError(f"The voice '{voice}' is not available. Pick another voice.")
-    path = Path(path or OUT / "voice" / f"tts_{stamp()}.mp3")
+    path = Path(path or out() / "voice" / f"tts_{stamp()}.mp3")
     chunks = split_text(text)
     parts = [path.with_name(f"{path.stem}_part{i:03d}.mp3") for i in range(len(chunks))]
     cues = [[] for _ in chunks]
@@ -470,7 +494,7 @@ def eleven_speak(text, voice_id, stability=0.5, similarity=0.75, path=None, prog
         raise UserError("Type some text first.")
     if not voice_id:
         raise UserError("Create or pick a cloned voice first.")
-    path = Path(path or OUT / "clone" / f"clone_{stamp()}.mp3")
+    path = Path(path or out() / "clone" / f"clone_{stamp()}.mp3")
     chunks = split_text(text, 2500)
     parts = []
     try:
@@ -842,7 +866,10 @@ def caption_ass(text, dur, path, size=(1280, 720)):
         if len(lines) <= 3 or fsize <= round(min(w, h) * 0.039):
             break
         fsize = round(fsize * 0.92)
-    font = "Khmer UI" if khmer else "Segoe UI"
+    if os.name == "nt":
+        font = "Khmer UI" if khmer else "Segoe UI"
+    else:
+        font = "Noto Sans Khmer" if khmer else "Noto Sans"
     body = r"\N".join(l.replace("{", "(").replace("}", ")") for l in lines)
     margin_v = round(h * (0.12 if h > w else 0.05))
     Path(path).write_text(f"""[Script Info]
@@ -948,7 +975,7 @@ def make_movie(story, style="Cinematic", visuals="images", replicate_model="mini
     prompt_lines = [p.strip() for p in (prompts or "").splitlines() if p.strip()]
     if len(prompt_lines) != len(scenes):
         prompt_lines = []  # story was edited: fall back to the narration text
-    work = OUT / "_work" / stamp()
+    work = out() / "_work" / stamp()
     work.mkdir(parents=True)
     try:
         if music:  # keep a copy: uploads are cleaned up, but a scene may be redone later
@@ -1072,7 +1099,7 @@ def _finish_movie(work, proj, progress=NOOP):
     """Join the scene clips, add music, write the SRT and save the project. Returns the result."""
     clips = [work / c for c in proj["clip_files"]]
     joined = join_clips(clips, work / "joined.mp4", proj["transition"])
-    final = OUT / "movies" / f"movie_{stamp()}.mp4"
+    final = out() / "movies" / f"movie_{stamp()}.mp4"
     music = work / proj["music"] if proj["music"] else None
     if music and music.exists():
         progress(0.98, "Adding music")
@@ -1109,7 +1136,7 @@ def _finish_movie(work, proj, progress=NOOP):
 def load_project(project):
     if not re.fullmatch(r"\d{8}_\d{6}_[0-9a-f]{4}", project or ""):
         raise UserError("Unknown movie project.")
-    work = OUT / "_work" / project
+    work = out() / "_work" / project
     try:
         return work, json.loads((work / "project.json").read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
@@ -1136,7 +1163,7 @@ def redo_scene(project, scene, text=None, prompt=None, own=None, own_voice=None,
     keep_visual = bool(own_voice) and not own and not prompt_changed
     if not keep_visual:
         proj.setdefault("redo", {})[str(i)] = proj.get("redo", {}).get(str(i), 0) + 1
-    old_movie = OUT / "movies" / proj["movie"] if proj.get("movie") else None
+    old_movie = out() / "movies" / proj["movie"] if proj.get("movie") else None
     try:
         _render_scene(work, proj, i, lambda f, m: progress(f * 0.9, f"Scene {i+1}/{n}: {m}"),
                       new_voice and not own_voice, own, own_voice, keep_visual)
@@ -1153,11 +1180,23 @@ def redo_scene(project, scene, text=None, prompt=None, own=None, own_voice=None,
 
 
 # ------------------------------------------------------------------ Library
+def prune_users(root, max_age):
+    """Public mode: delete visitors' folders not touched for `max_age` seconds."""
+    cutoff = time.time() - max_age
+    for d in Path(root).glob("*"):
+        try:
+            newest = max([f.stat().st_mtime for f in d.rglob("*")] + [d.stat().st_mtime])
+            if newest < cutoff:
+                shutil.rmtree(d)
+        except OSError:
+            pass
+
+
 def prune_temp(max_age=7 * 86400):
     """Delete movie projects (scene files) and uploads older than 7 days (run at start-up)."""
     cutoff = time.time() - max_age
     for sub in ("_work", "_uploads"):
-        for p in (OUT / sub).iterdir():
+        for p in (out() / sub).iterdir():
             try:
                 if p.stat().st_mtime < cutoff:
                     shutil.rmtree(p) if p.is_dir() else p.unlink()
@@ -1168,17 +1207,17 @@ def prune_temp(max_age=7 * 86400):
 def list_library():
     items = []
     for sub in LIBRARY_DIRS:
-        for f in (OUT / sub).rglob("*"):
+        for f in (out() / sub).rglob("*"):
             if f.is_file() and not f.name.endswith((".part", ".ytdl", ".txt")):
                 st = f.stat()
-                items.append({"folder": sub, "path": f.relative_to(OUT).as_posix(), "name": f.name,
+                items.append({"folder": sub, "path": f.relative_to(out()).as_posix(), "name": f.name,
                               "size": st.st_size, "time": st.st_mtime})
     return sorted(items, key=lambda i: -i["time"])
 
 
 def delete_output(rel):
-    p = (OUT / rel).resolve()
-    roots = [(OUT / s).resolve() for s in LIBRARY_DIRS]
+    p = (out() / rel).resolve()
+    roots = [(out() / s).resolve() for s in LIBRARY_DIRS]
     if not any(r in p.parents for r in roots) or not p.is_file():
         raise UserError("That file can't be deleted.")
     p.unlink()

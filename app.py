@@ -3,9 +3,13 @@ AI Media Studio - local web app.
 Run:  python app.py             this computer only (opens http://127.0.0.1:7860)
       python app.py --network   also phones and other devices, with a password
       python app.py --set-password
+      PUBLIC_MODE=1 python app.py   shared online server (Hugging Face): every visitor gets their
+                                    own folder, uses their own keys, and files go after 24 hours
 """
 import argparse
+import contextvars
 import datetime
+import os
 import getpass
 import sys
 import threading
@@ -21,17 +25,40 @@ from werkzeug.utils import secure_filename
 import access
 import core
 
-PORT = 7860
+PORT = int(os.environ.get("PORT", "7860"))
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 app.config.update(SECRET_KEY=access.secret_key(), SESSION_COOKIE_HTTPONLY=True,
                   SESSION_COOKIE_SAMESITE="Lax", PERMANENT_SESSION_LIFETIME=datetime.timedelta(days=30))
 JOBS = {}
 NETWORK = False   # True when started with --network
+PUBLIC = os.environ.get("PUBLIC_MODE") == "1"
+USERS = core.OUT / "users"
+KEEP_HOURS = 24
+MAX_JOBS_PER_VISITOR = 2
+if PUBLIC:
+    # The studio may be shown inside huggingface.co (an iframe): the visitor cookie must work there.
+    app.config.update(SESSION_COOKIE_SAMESITE="None", SESSION_COOKIE_SECURE=True,
+                      MAX_CONTENT_LENGTH=300 * 1024 * 1024)
+
+
+def visitor():
+    return session.get("uid", "")
 
 
 @app.before_request
 def require_sign_in():
-    """This computer needs no password; every other device must sign in."""
+    """Public mode: open to all, each visitor in their own folder. Otherwise this computer needs no
+    password and every other device must sign in."""
+    if PUBLIC:
+        # Our page always sends this header; another site's form cannot, so it cannot act for a visitor.
+        if request.method == "POST" and request.headers.get("X-Studio") != "1" and request.path != "/login":
+            return err("Please reload the page.", 403)
+        if not session.get("uid"):
+            session.permanent = True
+            session["uid"] = uuid.uuid4().hex
+        keys = {k: request.headers.get("X-Key-" + k.replace("_", "-"), "")[:400].strip() for k in core.SETTING_KEYS}
+        core.use_folder(USERS / session["uid"], keys)
+        return None
     if access.is_local(request) or request.path in ("/login", "/static/login.html"):
         return None
     if not access.has_password():  # never open to the network without a password
@@ -72,7 +99,10 @@ def logout():
 
 @app.get("/api/access")
 def api_access():
-    return jsonify({"local": access.is_local(request), "network": NETWORK, "password": access.has_password(),
+    if PUBLIC:
+        return jsonify({"public": True, "local": False, "network": False, "password": True, "urls": [],
+                        "keep_hours": KEEP_HOURS})
+    return jsonify({"public": False, "local": access.is_local(request), "network": NETWORK, "password": access.has_password(),
                     "urls": access.addresses(PORT) if NETWORK else []})
 
 
@@ -88,14 +118,16 @@ def api_password():
 
 
 def file_url(p):
-    rel = Path(p).resolve().relative_to(core.OUT.resolve()).as_posix()
+    rel = Path(p).resolve().relative_to(core.out().resolve()).as_posix()
     return "/files/" + urllib.parse.quote(rel)  # titles can contain # ? % & emoji
 
 
 def start_job(fn, *args, **kwargs):
-    jid = uuid.uuid4().hex[:10]
+    if PUBLIC and sum(1 for j in JOBS.values() if j["owner"] == visitor() and j["status"] == "running")             >= MAX_JOBS_PER_VISITOR:
+        raise core.UserError("You already have 2 jobs running. Wait for one to finish (or press Stop).")
+    jid = uuid.uuid4().hex[:16]
     job = JOBS[jid] = {"status": "running", "progress": 0.0, "message": "Starting",
-                       "result": None, "cancel": False}
+                       "result": None, "cancel": False, "owner": visitor()}
 
     def progress(frac, msg):
         if job["cancel"]:
@@ -117,7 +149,8 @@ def start_job(fn, *args, **kwargs):
                 traceback.print_exc()
                 job["status"], job["message"] = "error", f"Unexpected error: {e}"
 
-    threading.Thread(target=worker, daemon=True).start()
+    # The job keeps this request's folder and keys (public mode), even after the request ends.
+    threading.Thread(target=contextvars.copy_context().run, args=(worker,), daemon=True).start()
     return jsonify({"job": jid})
 
 
@@ -128,7 +161,7 @@ def save_uploads(field):
             # secure_filename drops non-Latin letters ("រូប.jpg" -> "jpg"): keep the extension
             ext = Path(f.filename).suffix.lower()
             name = secure_filename(Path(f.filename).stem) or "upload"
-            p = core.OUT / "_uploads" / f"{core.stamp()}_{name}{ext if ext.isascii() else ''}"
+            p = core.out() / "_uploads" / f"{core.stamp()}_{name}{ext if ext.isascii() else ''}"
             f.save(p)
             paths.append(p)
     return paths
@@ -150,12 +183,14 @@ def index():
 
 @app.get("/files/<path:rel>")
 def files(rel):
-    return send_from_directory(core.OUT, rel, as_attachment=request.args.get("dl") == "1")
+    return send_from_directory(core.out(), rel, as_attachment=request.args.get("dl") == "1")
 
 
 @app.get("/api/job/<jid>")
 def job(jid):
-    j = JOBS.get(jid) or abort(404)
+    j = JOBS.get(jid)
+    if not j or j["owner"] != visitor():
+        abort(404)
     out = {k: j[k] for k in ("status", "progress", "message")}
     r = j["result"]
     if j["status"] == "done" and r:
@@ -179,7 +214,9 @@ def job(jid):
 
 @app.post("/api/job/<jid>/cancel")
 def cancel(jid):
-    j = JOBS.get(jid) or abort(404)
+    j = JOBS.get(jid)
+    if not j or j["owner"] != visitor():
+        abort(404)
     j["cancel"] = True
     return jsonify({"ok": True})
 
@@ -193,7 +230,7 @@ def api_download():
     return start_job(core.download_many, d.get("url"), mode=d.get("mode", "video"),
                      quality=d.get("quality", "best"), playlist=bool(d.get("playlist")),
                      subtitles=bool(d.get("subtitles")), thumbnail=bool(d.get("thumbnail")),
-                     browser=d.get("browser") or "")
+                     browser="" if PUBLIC else d.get("browser") or "")
 
 
 # ---- text to voice
@@ -314,11 +351,13 @@ def api_library_delete():
 @app.get("/api/settings")
 def get_settings():
     s = core.load_settings()
-    return jsonify({k: bool(s.get(k)) for k in core.SETTING_KEYS} | {"output": str(core.OUT)})
+    return jsonify({k: bool(s.get(k)) for k in core.SETTING_KEYS} | {"output": "" if PUBLIC else str(core.OUT)})
 
 
 @app.post("/api/settings")
 def post_settings():
+    if PUBLIC:
+        return err("In the online studio your keys are kept only in your own browser.")
     core.save_settings(request.get_json())
     return jsonify({"ok": True})
 
@@ -349,6 +388,15 @@ def ask_password():
         return
 
 
+def janitor():
+    """Public mode: hourly, delete visitors' files and finished jobs older than KEEP_HOURS."""
+    while True:
+        core.prune_users(USERS, KEEP_HOURS * 3600)
+        for jid in [k for k, j in JOBS.items() if j["status"] != "running"][:-500]:
+            JOBS.pop(jid, None)
+        threading.Event().wait(3600)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--network", action="store_true", help="also allow phones and other devices")
@@ -359,6 +407,12 @@ if __name__ == "__main__":
         sys.exit(0)
     if not (core.shutil.which("ffmpeg") and core.shutil.which("ffprobe")):
         print("WARNING: " + core.NO_FFMPEG)
+    if PUBLIC:
+        USERS.mkdir(parents=True, exist_ok=True)
+        threading.Thread(target=janitor, daemon=True).start()
+        print(f"AI Media Studio (public mode) on port {PORT}")
+        app.run(host="0.0.0.0", port=PORT, threaded=True)
+        sys.exit(0)
     core.prune_temp()
     NETWORK = args.network
     url = f"http://127.0.0.1:{PORT}"

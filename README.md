@@ -66,4 +66,4 @@ Everything is saved under `output/`: `downloads/` (playlists get their own folde
 
 ## Tests
 
-`python -m unittest discover tests` runs 40 offline checks (text splitting, Khmer line breaks, subtitles, transitions, picture cropping, recordings and scene narration, story checks, settings, the library's delete safety, and the password for other devices).
+`python -m unittest discover tests` runs 48 offline checks (text splitting, Khmer line breaks, subtitles, transitions, picture cropping, recordings and scene narration, story checks, settings, the library's delete safety, the password for other devices, and the online mode).
