@@ -384,6 +384,10 @@ const EN = { done:"Done", working:"Working…", stopped:"Stopped.", stopping:"St
 // server messages → Khmer (matched by start of message)
 const KM_MSG = [
   [/^Paste a video link first/, "សូមបិទភ្ជាប់ link វីដេអូជាមុនសិន។"], [/^Type some text first/, "សូមវាយអត្ថបទជាមុនសិន។"],
+  [/^YouTube blocks downloads on the online version/, "YouTube មិនអនុញ្ញាតឲ្យទាញយកពីកំណែ online នេះទេ។ សូមទាញយកវីដេអូ YouTube ដោយប្រើកម្មវិធីនៅលើកុំព្យូទ័ររបស់អ្នក។ TikTok, Facebook និងគេហទំព័រផ្សេងទៀត ប្រើបាននៅទីនេះ។"],
+  [/^YouTube asked to confirm you're not a bot/, "YouTube សុំបញ្ជាក់ថាអ្នកមិនមែនជា bot៖ សូមជ្រើស browser របស់អ្នកនៅ «ប្រើការចូលគណនីពី» ហើយព្យាយាមម្តងទៀត។"],
+  [/^Nothing was downloaded from this link/, "មិនមានអ្វីត្រូវបានទាញយកពី link នេះទេ។"], [/^Nothing could be downloaded from this link/, "មិនអាចទាញយកអ្វីពី link នេះបានទេ (វីដេអូអាចជាឯកជន ឬត្រូវបានលុប)។"],
+  [/^Retrying/, "កំពុងព្យាយាមម្តងទៀត"],
   [/^Download failed: (.*)/s, "ទាញយកមិនបាន៖ $1"], [/^None of the links could be downloaded:(.*)/s, "មិនអាចទាញយក link ណាមួយបានទេ៖$1"],
   [/^Write your story first/, "សូមសរសេររឿងជាមុនសិន (មួយបន្ទាត់មួយឈុត)។"], [/^Please keep it to 30 scenes/, "សូមកុំឲ្យលើសពី ៣០ ឈុត។"],
   [/^Type a story idea first/, "សូមវាយគំនិតរឿងជាមុនសិន។"], [/^Add your ElevenLabs API key/, "សូមដាក់ ElevenLabs API key ក្នុងការកំណត់ជាមុនសិន។"],
@@ -605,18 +609,51 @@ function estimate() { const n = sceneCount(); $("mv-est").textContent = n && $("
 const LANG_VOICE = { Khmer: "km-KH-SreymomNeural", English: "en-US-AndrewNeural", Thai: "th-TH-PremwadeeNeural", Vietnamese: "vi-VN-HoaiMyNeural",
   Chinese: "zh-CN-XiaoxiaoNeural", Japanese: "ja-JP-NanamiNeural", Korean: "ko-KR-SunHiNeural", French: "fr-FR-DeniseNeural", Spanish: "es-ES-ElviraNeural", Indonesian: "id-ID-GadisNeural" };
 $("st-lang").value = LANG === "km" ? "Khmer" : "English";
+function fillStory(s) {
+  $("mv-story").value = s.scenes.map(x => x.narration.replace(/\s*\n\s*/g, " ")).join("\n");
+  $("mv-prompts").value = s.scenes.map(x => x.image_prompt.replace(/\s*\n\s*/g, " ")).join("\n");
+  $("mv-char").value = s.character || "";
+  $("st-title").textContent = s.title ? "🎬 " + s.title : "";
+  const v = LANG_VOICE[$("st-lang").value]; if (v) $("mv-voice").value = v;
+  status("st-status", t("story_ready"), "ok"); estimate();
+}
+// Online, the free writer refuses requests from the server, so this browser asks it directly.
+async function storyFromBrowser(req) {
+  const btn = $("st-go"), bar = $("st-bar"); let stop = false;
+  btn.disabled = true; bar.style.display = "block"; bar.firstElementChild.style.width = "10%";
+  $("st-stop").style.display = "inline-block"; $("st-stop").disabled = false;
+  $("st-stop").onclick = () => { stop = true; $("st-stop").disabled = true; };
+  try {
+    const { prompt, scenes } = await postJSON("/api/story/prompt", req);
+    const key = myKeys().pollinations_key, hdr = { "Content-Type": "application/json" };
+    if (key) hdr.Authorization = "Bearer " + key;
+    let last = "";
+    for (let attempt = 0; attempt < 4 && !stop; attempt++) {
+      status("st-status", attempt ? "Retrying" : "Writing the story");
+      bar.firstElementChild.style.width = (20 + attempt * 20) + "%";
+      try {
+        const r = await fetch("https://text.pollinations.ai/openai", { method: "POST", headers: hdr,
+          body: JSON.stringify({ model: "openai", response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }] }) });
+        if (r.ok) {
+          const text = (await r.json()).choices[0].message.content;
+          const { story } = await postJSON("/api/story/check", { text, scenes, language: req.language });
+          fillStory(story); return;
+        }
+        last = "HTTP " + r.status;
+      } catch (e) { last = e.message; }
+      await new Promise(r => setTimeout(r, 5000 + attempt * 5000));
+    }
+    if (stop) status("st-status", t("stopped"), "warn");
+    else throw new Error(`The free story writer did not answer (${last}). Try again, or add an Anthropic key in Settings for Claude.`);
+  } catch (e) { status("st-status", e.message, "err"); }
+  finally { bar.style.display = "none"; btn.disabled = false; $("st-stop").style.display = "none"; }
+}
 $("st-go").onclick = () => {
   $("st-title").textContent = "";
-  runJob(postJSON("/api/story", { idea: $("st-idea").value, scenes: +$("st-n").value, language: $("st-lang").value, style: $("mv-style").value }),
-    { btn: $("st-go"), stop: $("st-stop"), statusId: "st-status", barId: "st-bar" },
-    j => { const s = j.story;
-      $("mv-story").value = s.scenes.map(x => x.narration.replace(/\s*\n\s*/g, " ")).join("\n");
-      $("mv-prompts").value = s.scenes.map(x => x.image_prompt.replace(/\s*\n\s*/g, " ")).join("\n");
-      $("mv-char").value = s.character || "";
-      $("st-title").textContent = s.title ? "🎬 " + s.title : "";
-      const v = LANG_VOICE[$("st-lang").value]; if (v) $("mv-voice").value = v;
-      status("st-status", t("story_ready"), "ok"); estimate();
-    });
+  const req = { idea: $("st-idea").value, scenes: +$("st-n").value, language: $("st-lang").value, style: $("mv-style").value };
+  if (PUBLIC && !myKeys().anthropic_key) return storyFromBrowser(req);
+  runJob(postJSON("/api/story", req), { btn: $("st-go"), stop: $("st-stop"), statusId: "st-status", barId: "st-bar" },
+    j => fillStory(j.story));
 };
 $("mv-go").onclick = () => {
   $("mv-out").innerHTML = "";
