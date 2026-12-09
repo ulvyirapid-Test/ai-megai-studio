@@ -112,6 +112,7 @@
     <button data-lang="km">ខ្មែរ</button><button data-lang="en">English</button>
   </div>
 </header>
+<div class="keywarn" id="public-note" hidden style="margin:12px auto 0;max-width:1100px" data-i="public_note">Online version: your API keys stay only in this browser, and your files are deleted after 24 hours, so download what you want to keep. Downloading from YouTube may be blocked on this server; it works best when you run the studio on your own computer.</div>
 <nav>
   <button data-tab="dl" class="on" data-i="t_dl">Download video</button>
   <button data-tab="tts" data-i="t_tts">Text to voice</button>
@@ -132,7 +133,7 @@
       <select id="dl-mode"><option value="video" data-i="o_mp4">Video (MP4)</option><option value="audio" data-i="o_mp3">Audio only (MP3)</option></select></div>
     <div><label for="dl-q" data-i="dl_quality">Quality</label>
       <select id="dl-q"><option value="best" data-i="o_best">Best (plays everywhere)</option><option value="max" data-i="o_max">Highest, up to 4K (may not play everywhere)</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
-    <div><label for="dl-browser" data-i="dl_login">Use my login from (private videos)</label>
+    <div id="dl-browser-box"><label for="dl-browser" data-i="dl_login">Use my login from (private videos)</label>
       <select id="dl-browser"><option value="" data-i="o_nologin">No login</option><option value="chrome">Chrome</option><option value="edge">Edge</option><option value="firefox">Firefox</option><option value="brave">Brave</option><option value="opera">Opera</option></select></div>
   </div>
   <div class="checks">
@@ -290,8 +291,8 @@ At last it reaches a lake, and the city begins to bloom again.</textarea>
   <input type="password" id="s-po" data-ip="s_keep" placeholder="Leave empty to keep the current key" autocomplete="off">
   <div class="btns"><button class="btn" id="s-go" data-i="b_save">Save</button><button class="btn ghost" id="s-clear" data-i="b_clearkeys">Remove all saved keys</button></div>
   <div class="status" id="s-status" role="status"></div>
-  <p class="note" style="margin-top:24px"><span data-i="s_out">Your files are saved in:</span> <code id="s-out"></code></p>
-  <h3 data-i="dev_head" style="margin-top:28px">Use on phones and other devices</h3>
+  <p class="note" id="s-out-box" style="margin-top:24px"><span data-i="s_out">Your files are saved in:</span> <code id="s-out"></code></p>
+  <h3 data-i="dev_head" id="dev-head" style="margin-top:28px">Use on phones and other devices</h3>
   <div id="dev-box" class="note"></div>
 </section>
 </main>
@@ -314,6 +315,7 @@ const KM = {
   tts_find:"ស្វែងរកសំឡេង (ឧ. km-KH, en-US, Female)", tts_voice:"សំឡេង", speed:"ល្បឿន", pitch:"កម្រិតសំឡេង", tts_srt:"បង្កើត file ចំណងជើងរង (SRT) ផងដែរ",
   pw_set:"កំណត់លេខសម្ងាត់សម្រាប់ទូរស័ព្ទ និងឧបករណ៍ផ្សេង (យ៉ាងតិច ៦ តួ)", pw_change:"ប្តូរលេខសម្ងាត់ (ឧបករណ៍ទាំងអស់នឹងត្រូវចូលម្តងទៀត)",
   pw_saved:"បានរក្សាទុកលេខសម្ងាត់។ ឥឡូវបើកអាសយដ្ឋានខាងលើនៅលើទូរស័ព្ទ។", pw_needed:"សូមកំណត់លេខសម្ងាត់ខាងក្រោម ទើបទូរស័ព្ទចូលប្រើបាន។",
+  public_note:"កំណែ online៖ API key របស់អ្នកនៅតែក្នុង browser នេះប៉ុណ្ណោះ ហើយ file របស់អ្នកនឹងត្រូវលុបក្រោយ ២៤ ម៉ោង ដូច្នេះសូមទាញយកអ្វីដែលអ្នកចង់រក្សាទុក។ ការទាញយកពី YouTube អាចត្រូវរារាំងនៅលើ server នេះ វាដំណើរការល្អបំផុតពេលអ្នកដំណើរការកម្មវិធីលើកុំព្យូទ័ររបស់អ្នកផ្ទាល់។",
   dev_head:"ប្រើលើទូរស័ព្ទ និងឧបករណ៍ផ្សេងទៀត", signed_out:"សូមចូលប្រើម្តងទៀត", sign_out:"ចាកចេញ",
   dev_on:"ឧបករណ៍ផ្សេងៗអាចប្រើបានឥឡូវនេះ។ នៅលើទូរស័ព្ទ ឬកុំព្យូទ័រផ្សេង សូមបើក browser ហើយវាយអាសយដ្ឋានមួយក្នុងចំណោមនេះ រួចបញ្ចូលលេខសម្ងាត់៖",
   dev_nonet:"រកមិនឃើញបណ្តាញទេ។ សូមភ្ជាប់កុំព្យូទ័រទៅ Wi-Fi។",
@@ -400,7 +402,9 @@ const KM_MSG = [
   [/^Scene (\d+)\/(\d+): voice/, "ឈុត $1/$2៖ កំពុងបង្កើតសំឡេង"], [/^Scene (\d+)\/(\d+): picture/, "ឈុត $1/$2៖ កំពុងបង្កើតរូបភាព"],
   [/^Scene (\d+)\/(\d+): rendering/, "ឈុត $1/$2៖ កំពុងបង្កើតវីដេអូ"], [/^Scene (\d+)\/(\d+): waiting (\d+)s.*/, "ឈុត $1/$2៖ រង់ចាំ $3 វិនាទី (កំណត់រូបភាពឥតគិតថ្លៃ)"],
   [/^Scene (\d+)\/(\d+): making video clip \((\d+)s\)/, "ឈុត $1/$2៖ កំពុងបង្កើតវីដេអូ AI ($3 វិនាទី)"], [/^Scene (\d+)\/(\d+): retrying/, "ឈុត $1/$2៖ កំពុងព្យាយាមម្តងទៀត"],
-  [/^Joining scenes/, "កំពុងភ្ជាប់ឈុត"], [/^ffmpeg is not installed/, "មិនទាន់បានដំឡើង ffmpeg ទេ។ នៅលើ Windows បើក PowerShell ហើយវាយ  winget install Gyan.FFmpeg  រួចបើកកម្មវិធីឡើងវិញ។"], [/^The password needs at least/, "លេខសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួ។"], [/^Set a password in Settings/, "សូមកំណត់លេខសម្ងាត់ក្នុង «ការកំណត់» នៅលើកុំព្យូទ័រជាមុនសិន។"],
+  [/^Joining scenes/, "កំពុងភ្ជាប់ឈុត"], [/^ffmpeg is not installed/, "មិនទាន់បានដំឡើង ffmpeg ទេ។ នៅលើ Windows បើក PowerShell ហើយវាយ  winget install Gyan.FFmpeg  រួចបើកកម្មវិធីឡើងវិញ។"], [/^You already have 2 jobs running/, "អ្នកមានការងារ ២ កំពុងដំណើរការហើយ។ សូមរង់ចាំមួយបញ្ចប់ (ឬចុចបញ្ឈប់)។"],
+  [/^In the online studio your keys/, "នៅក្នុងកំណែ online key របស់អ្នករក្សាទុកតែក្នុង browser របស់អ្នកប៉ុណ្ណោះ។"], [/^Please reload the page/, "សូម reload ទំព័រ។"],
+  [/^The password needs at least/, "លេខសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួ។"], [/^Set a password in Settings/, "សូមកំណត់លេខសម្ងាត់ក្នុង «ការកំណត់» នៅលើកុំព្យូទ័រជាមុនសិន។"],
   [/^That recording could not be read/, "មិនអាចអានការថតនេះបានទេ។ សូមថតម្តងទៀត ឬប្រើ file MP3/M4A/WAV។"], [/^The recording is silent/, "ការថតគ្មានសំឡេងទេ។ សូមពិនិត្យមីក្រូហ្វូន ហើយថតម្តងទៀត។"],
   [/^That picture could not be opened/, "មិនអាចបើករូបភាពនេះបានទេ។ សូមប្រើ JPG, PNG ឬ WEBP។"], [/^That video could not be read/, "មិនអាចអានវីដេអូនេះបានទេ។ សូមប្រើ MP4 ឬ MOV។"],
   [/^Upload a picture/, "សូម upload រូបភាព (JPG, PNG, WEBP) ឬវីដេអូ (MP4, MOV, WEBM)។"], [/^This movie can no longer be edited/, "ភាពយន្តនេះមិនអាចកែបានទៀតទេ (file ឈុតត្រូវបានលុបក្រោយ ៧ ថ្ងៃ)។ សូមបង្កើតម្តងទៀត។"], [/^Adding music/, "កំពុងដាក់តន្ត្រី"], [/^Downloading (\d+)\/(\d+)/, "កំពុងទាញយក $1/$2"], [/^Downloading/, "កំពុងទាញយក"],
@@ -435,8 +439,14 @@ bindVal("tts-rate", v => v + "%"); bindVal("tts-pitch", v => v + " Hz"); bindVal
 bindVal("cl-stab", v => v); bindVal("cl-sim", v => v); bindVal("mv-vol", v => v);
 
 function status(id, msg, kind = "") { const s = $(id); s.textContent = trMsg(msg); s.className = "status " + kind; }
+// Online (public) mode: keys live in this browser only and go along with each request.
+let PUBLIC = false;
+const KEY_NAMES = ["anthropic_key", "elevenlabs_key", "replicate_token", "pollinations_key"];
+const myKeys = () => { try { return JSON.parse(localStorage.getItem("studio_keys") || "{}"); } catch { return {}; } };
 async function api(url, opts = {}) {
-  const r = await fetch(url, opts);
+  const h = { "X-Studio": "1", ...(opts.headers || {}) };
+  if (PUBLIC) for (const [k, v] of Object.entries(myKeys())) if (KEY_NAMES.includes(k) && v) h["X-Key-" + k.replace(/_/g, "-")] = v;
+  const r = await fetch(url, { ...opts, headers: h });
   if (r.status === 401) { location.href = "/login"; throw new Error(t("signed_out")); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`); return j;
@@ -737,7 +747,11 @@ document.querySelectorAll("#lib-filter [data-f]").forEach(b => b.onclick = () =>
 async function loadAccess() {
   try {
     const a = await api("/api/access");
+    PUBLIC = !!a.public;
     $("lib-open").hidden = !a.local;
+    for (const id of ["dl-browser-box", "s-out-box", "dev-head", "dev-box"]) $(id).hidden = PUBLIC;
+    $("public-note").hidden = !PUBLIC;
+    if (PUBLIC) return;
     const pw = a.local ? `<label for="dev-pw">${t(a.password ? "pw_change" : "pw_set")}</label>
       <div style="display:flex;gap:8px;max-width:460px"><input type="password" id="dev-pw" autocomplete="new-password" style="flex:1"><button class="btn" id="dev-pw-go">${t("b_save")}</button></div>
       <div class="status" id="dev-pw-status" role="status"></div>` : "";
@@ -760,16 +774,25 @@ async function loadSettings() { const s = await api("/api/settings");
   for (const [k, id] of [["anthropic_key","s-an"],["elevenlabs_key","s-el"],["replicate_token","s-rp"],["pollinations_key","s-po"]]) $(id + "-v").textContent = s[k] ? t("saved") : "";
   $("s-out").textContent = s.output; }
 $("s-go").onclick = async () => {
+  if (PUBLIC) {  // keep the keys in this browser only
+    const k = myKeys();
+    for (const [name, id] of [["anthropic_key","s-an"],["elevenlabs_key","s-el"],["replicate_token","s-rp"],["pollinations_key","s-po"]])
+      if ($(id).value.trim()) k[name] = $(id).value.trim();
+    localStorage.setItem("studio_keys", JSON.stringify(k));
+    ["s-an","s-el","s-rp","s-po"].forEach(id => $(id).value = ""); status("s-status", t("done"), "ok"); loadSettings(); loadClones();
+    return;
+  }
   try { await postJSON("/api/settings", { anthropic_key: $("s-an").value, elevenlabs_key: $("s-el").value, replicate_token: $("s-rp").value, pollinations_key: $("s-po").value });
     ["s-an","s-el","s-rp","s-po"].forEach(id => $(id).value = ""); status("s-status", t("done"), "ok"); loadSettings(); loadClones();
   } catch (e) { status("s-status", e.message, "err"); }
 };
 $("s-clear").onclick = async () => {
   if (!confirm(t("confirm_keys"))) return;
+  if (PUBLIC) { localStorage.removeItem("studio_keys"); status("s-status", t("keys_removed"), "ok"); loadSettings(); loadClones(); return; }
   try { await postJSON("/api/settings", { clear: true }); status("s-status", t("keys_removed"), "ok"); loadSettings(); loadClones(); }
   catch (e) { status("s-status", e.message, "err"); }
 };
-applyLang(); loadSettings(); loadClones(); loadAccess();
+applyLang(); loadAccess().then(() => { loadSettings(); loadClones(); });
 </script>
 </body>
 </html>
