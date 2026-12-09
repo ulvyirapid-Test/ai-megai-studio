@@ -380,6 +380,7 @@ def edge_speak(text, voice, rate=0, pitch=0, path=None, progress=NOOP, srt=False
     except (UserError, Cancelled):
         raise
     except Exception as e:  # noqa: BLE001
+        print(f"edge-tts failed: {e!r}", flush=True)
         raise UserError("The voice service did not answer. Check your internet connection and "
                         "try again, or pick another voice.") from e
     finally:
