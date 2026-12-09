@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Media Studio — ចូលប្រើ</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8eaf0; --mute:#9097a6; --acc:#7c5cff; --acc2:#9d84ff; --bad:#ff6b6b; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:grid; place-items:center; padding:20px; background:var(--bg); color:var(--text);
+         font:16px/1.7 "Khmer UI","Segoe UI",system-ui,sans-serif; }
+  form { width:100%; max-width:360px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:26px 22px; }
+  h1 { margin:0 0 4px; font-size:21px; }
+  p { margin:0 0 18px; color:var(--mute); font-size:14px; }
+  label { display:block; font-size:14px; color:var(--mute); margin-bottom:6px; }
+  input { width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:12px; font:inherit; }
+  input:focus, button:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  button { width:100%; margin-top:16px; background:var(--acc); color:#fff; border:0; border-radius:8px; padding:12px; font:600 16px inherit; font-family:inherit; cursor:pointer; }
+  button:hover { background:var(--acc2); }
+  .err { color:var(--bad); margin:12px 0 0; font-size:14px; }
+</style>
+</head>
+<body>
+<form method="post" action="/login">
+  <h1>AI Media Studio</h1>
+  <p>បញ្ចូលលេខសម្ងាត់ដែលអ្នកបានកំណត់នៅលើកុំព្យូទ័រ។<br>Enter the password you chose on the computer.</p>
+  <label for="pw">លេខសម្ងាត់ / Password</label>
+  <input type="password" id="pw" name="password" autocomplete="current-password" required autofocus>
+  <button type="submit">ចូលប្រើ / Sign in</button>
+  <div class="err" id="err" role="alert"></div>
+</form>
+<script>
+  const e = new URLSearchParams(location.search).get("e");
+  document.getElementById("err").textContent =
+    e === "wrong" ? "លេខសម្ងាត់មិនត្រឹមត្រូវ។ / Wrong password." :
+    e === "nopw" ? "សូមកំណត់លេខសម្ងាត់ក្នុង «ការកំណត់» នៅលើកុំព្យូទ័រជាមុនសិន រួចចុច Reload។ / Set a password in Settings on the computer first, then reload." :
+    e === "wait" ? "ព្យាយាមខុសច្រើនដងពេក។ សូមរង់ចាំ ១៥ នាទី។ / Too many tries. Wait 15 minutes." : "";
+</script>
+</body>
+</html>

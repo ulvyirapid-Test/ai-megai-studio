@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Media Studio</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --panel2:#1f232c; --line:#2a2f3a; --text:#e8eaf0; --mute:#9097a6; --acc:#7c5cff; --acc2:#9d84ff; --ok:#3ecf8e; --bad:#ff6b6b; --warn:#f5b94a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.55 "Segoe UI","Khmer UI",system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  html[lang=km] body { font-family:"Khmer UI","Segoe UI",system-ui,sans-serif; line-height:1.75; }
+  header { padding:20px 28px 0; display:flex; gap:16px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; }
+  h1 { margin:0; font-size:22px; } header p { margin:4px 0 0; color:var(--mute); }
+  .lang { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .lang button { background:none; border:0; color:var(--mute); padding:6px 12px; font:inherit; cursor:pointer; }
+  .lang button.on { background:var(--acc); color:#fff; }
+  nav { display:flex; gap:2px; padding:14px 28px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  nav button { background:none; border:0; color:var(--mute); padding:10px 14px; font:inherit; cursor:pointer; border-bottom:2px solid transparent; }
+  nav button.on { color:var(--text); border-color:var(--acc); }
+  nav button:hover { color:var(--text); }
+  main { max-width:960px; padding:22px 28px 60px; }
+  section { display:none; } section.on { display:block; }
+  .note { color:var(--mute); margin:0 0 14px; }
+  .keywarn { border:1px solid #e0a030; background:rgba(224,160,48,.12); border-radius:10px; padding:12px 14px; margin:0 0 14px; }
+  .keywarn p { margin:6px 0 10px; color:var(--text); }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin:0 0 18px; }
+  .card h3 { margin:0 0 4px; font-size:16px; }
+  label { display:block; font-size:13px; color:var(--mute); margin:12px 0 6px; }
+  input[type=text], input[type=password], input[type=number], textarea, select { width:100%; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:8px; padding:9px 11px; font:inherit; }
+  .card input[type=text], .card textarea, .card select, .card input[type=number], .card input[type=password] { background:var(--panel2); }
+  textarea { resize:vertical; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:0 14px; }
+  .checks { display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:12px; }
+  .check { display:flex; gap:8px; align-items:center; color:var(--text); font-size:14px; margin:0; cursor:pointer; }
+  input[type=range] { width:100%; accent-color:var(--acc); }
+  input[type=checkbox] { accent-color:var(--acc); width:16px; height:16px; }
+  .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:16px; align-items:center; }
+  .btn { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:10px 20px; font:600 15px inherit; font-family:inherit; cursor:pointer; }
+  .btn:hover { background:var(--acc2); } .btn:disabled { opacity:.5; cursor:wait; }
+  .btn.ghost { background:var(--panel2); border:1px solid var(--line); color:var(--text); font-weight:500; }
+  .btn.ghost:hover { border-color:var(--acc); }
+  .btn.stop { background:#3a2025; color:#ffb3b3; border:1px solid #5c2a31; display:none; font-weight:500; }
+  .btn.small { padding:5px 10px; font-size:13px; }
+  .status { margin-top:12px; min-height:22px; font-size:14px; color:var(--mute); white-space:pre-line; }
+  .status.err { color:var(--bad); } .status.ok { color:var(--ok); } .status.warn { color:var(--warn); }
+  .bar { height:6px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:8px; display:none; }
+  .bar > div { height:100%; width:0; background:var(--acc); transition:width .4s; }
+  .result { margin-top:14px; }
+  .result video { width:100%; max-height:70vh; border-radius:10px; background:#000; }
+  .result audio { width:100%; }
+  .links { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; }
+  .links a { color:var(--text); background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:6px 12px; text-decoration:none; font-size:13px; }
+  .links a:hover { border-color:var(--acc); }
+  .gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; margin-top:12px; }
+  .gallery img { width:100%; border-radius:6px; }
+  .scenes { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; margin-top:16px; }
+  .scene { background:var(--panel2); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .scene img, .scene video { width:100%; border-radius:6px; display:block; background:#000; }
+  .scene .own { display:block; text-align:center; margin-top:8px; cursor:pointer; }
+  .narr { margin-top:8px; } .narr audio { width:100%; height:34px; margin-top:2px; }
+  .narr-rec { display:flex; align-items:center; gap:8px; margin-top:6px; }
+  .narr-rec .rec-time { font-size:14px; min-width:34px; }
+  .narr-rec .meter { min-width:40px; height:6px; }
+  .narr-rec .btn.on { background:#c0392b; color:#fff; border-color:#c0392b; }
+  .scene h4 { margin:8px 0 4px; font-size:13px; color:var(--mute); font-weight:500; }
+  .scene textarea { font-size:13px; background:var(--bg); }
+  .scene .btn { width:100%; margin-top:8px; }
+  .scenes-head { margin:18px 0 0; font-size:15px; }
+  .rec { margin-top:16px; padding:14px; border:1px dashed var(--line); border-radius:10px; background:var(--bg); }
+  .rec-head .hint { display:block; }
+  .rec-read { margin-top:10px; }
+  .rec-read p { margin:4px 0 0; padding:10px 12px; border-left:3px solid var(--acc); background:var(--panel2); border-radius:6px; line-height:1.8; }
+  .rec-row { display:flex; align-items:center; gap:14px; margin-top:12px; flex-wrap:wrap; }
+  .rec-btn { display:inline-flex; align-items:center; gap:8px; }
+  .rec-btn .dot { width:11px; height:11px; border-radius:50%; background:#ff5c5c; }
+  .rec-btn.on { background:#c0392b; }
+  .rec-btn.on .dot { background:#fff; animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  .rec-time { font:600 18px ui-monospace,Consolas,monospace; min-width:52px; }
+  .meter { flex:1; min-width:120px; height:8px; background:var(--line); border-radius:4px; overflow:hidden; }
+  .meter > div { height:100%; width:0; background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad)); transition:width .08s; }
+  .rec-item { display:flex; align-items:center; gap:10px; margin-top:10px; }
+  .rec-item audio { flex:1; height:36px; }
+  .rec-item span { font-size:13px; color:var(--mute); min-width:90px; }
+  h3.sec { margin:28px 0 0; font-size:16px; }
+  .val { color:var(--text); }
+  .hint { font-size:12px; color:var(--mute); margin-top:4px; }
+  details summary { cursor:pointer; color:var(--mute); font-size:13px; margin-top:12px; }
+  .title-out { font-size:18px; font-weight:600; margin:10px 0 0; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--mute); font-weight:500; font-size:12px; }
+  td.name { word-break:break-all; }
+  td.act { white-space:nowrap; text-align:right; }
+  .tag { font-size:11px; padding:2px 7px; border-radius:10px; background:var(--panel2); border:1px solid var(--line); color:var(--mute); }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .filters button { background:var(--panel2); border:1px solid var(--line); color:var(--mute); border-radius:16px; padding:4px 12px; font:inherit; font-size:13px; cursor:pointer; }
+  .filters button.on { color:#fff; border-color:var(--acc); background:var(--acc); }
+  #lib-preview { margin-bottom:14px; }
+  .empty { color:var(--mute); text-align:center; padding:30px 0; }
+  @media (max-width:600px) { header, nav, main { padding-left:14px; padding-right:14px; } td.size, th.size, td.date, th.date { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-i="app">AI Media Studio</h1>
+    <p data-i="tagline">Download videos, make voiceovers, clone voices and generate AI movies.</p>
+  </div>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="km">ខ្មែរ</button><button data-lang="en">English</button>
+  </div>
+</header>
+<nav>
+  <button data-tab="dl" class="on" data-i="t_dl">Download video</button>
+  <button data-tab="tts" data-i="t_tts">Text to voice</button>
+  <button data-tab="clone" data-i="t_clone">Voice clone</button>
+  <button data-tab="movie" data-i="t_movie">AI movie</button>
+  <button data-tab="lib" data-i="t_lib">Library</button>
+  <button data-tab="set" data-i="t_set">Settings</button>
+</nav>
+<main>
+
+<!-- DOWNLOAD -->
+<section id="dl" class="on">
+  <p class="note" data-i="dl_note">Works with YouTube, TikTok, Facebook, Instagram, X and 1000+ more sites. Only download videos you have the right to use.</p>
+  <label for="dl-url" data-i="dl_links">Video links (one per line for several)</label>
+  <textarea id="dl-url" rows="3" placeholder="https://www.youtube.com/watch?v=...&#10;https://www.tiktok.com/@user/video/..."></textarea>
+  <div class="row">
+    <div><label for="dl-mode" data-i="dl_saveas">Save as</label>
+      <select id="dl-mode"><option value="video" data-i="o_mp4">Video (MP4)</option><option value="audio" data-i="o_mp3">Audio only (MP3)</option></select></div>
+    <div><label for="dl-q" data-i="dl_quality">Quality</label>
+      <select id="dl-q"><option value="best" data-i="o_best">Best (plays everywhere)</option><option value="max" data-i="o_max">Highest, up to 4K (may not play everywhere)</option><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
+    <div><label for="dl-browser" data-i="dl_login">Use my login from (private videos)</label>
+      <select id="dl-browser"><option value="" data-i="o_nologin">No login</option><option value="chrome">Chrome</option><option value="edge">Edge</option><option value="firefox">Firefox</option><option value="brave">Brave</option><option value="opera">Opera</option></select></div>
+  </div>
+  <div class="checks">
+    <label class="check"><input type="checkbox" id="dl-pl"> <span data-i="dl_pl">Whole playlist (up to 50 videos)</span></label>
+    <label class="check"><input type="checkbox" id="dl-subs"> <span data-i="dl_subs">Subtitles (SRT)</span></label>
+    <label class="check"><input type="checkbox" id="dl-thumb"> <span data-i="dl_thumb">Thumbnail picture</span></label>
+  </div>
+  <div class="btns"><button class="btn" id="dl-go" data-i="b_download">Download</button><button class="btn stop" id="dl-stop" data-i="b_stop">Stop</button></div>
+  <div class="status" id="dl-status" role="status"></div><div class="bar" id="dl-bar"><div></div></div>
+  <div class="result" id="dl-out"></div>
+</section>
+
+<!-- TTS -->
+<section id="tts">
+  <p class="note" data-i="tts_note">Free natural voices in 70+ languages, including Khmer (km-KH).</p>
+  <label for="tts-text"><span data-i="tts_text">Text</span> <span class="val" id="tts-count"></span></label>
+  <textarea id="tts-text" rows="7" data-ip="tts_ph" placeholder="Type what the voice should say..."></textarea>
+  <div class="row">
+    <div><label for="tts-find" data-i="tts_find">Find voice (e.g. km-KH, en-US, Female)</label><input type="text" id="tts-find"></div>
+    <div><label for="tts-voice" data-i="tts_voice">Voice</label><select id="tts-voice"></select></div>
+  </div>
+  <div class="row">
+    <div><label><span data-i="speed">Speed</span> <span class="val" id="tts-rate-v">0%</span></label><input type="range" id="tts-rate" min="-50" max="50" step="5" value="0"></div>
+    <div><label><span data-i="pitch">Pitch</span> <span class="val" id="tts-pitch-v">0 Hz</span></label><input type="range" id="tts-pitch" min="-20" max="20" step="1" value="0"></div>
+  </div>
+  <div class="checks"><label class="check"><input type="checkbox" id="tts-srt" checked> <span data-i="tts_srt">Also make a subtitle file (SRT)</span></label></div>
+  <div class="btns"><button class="btn" id="tts-go" data-i="b_voice">Make voiceover</button><button class="btn ghost" id="tts-preview" data-i="b_preview">Preview voice</button><button class="btn stop" id="tts-stop" data-i="b_stop">Stop</button></div>
+  <div class="status" id="tts-status" role="status"></div><div class="bar" id="tts-bar"><div></div></div>
+  <div class="result" id="tts-out"></div>
+</section>
+
+<!-- CLONE -->
+<section id="clone">
+  <p class="note"><span data-i="cl_note">Needs an ElevenLabs API key (Settings). Upload 1–3 clean recordings of one speaker, 30 seconds to 3 minutes each, with no music.</span> <b data-i="cl_perm">Only clone your own voice or a voice you have permission to use.</b></p>
+  <div class="keywarn" id="cl-keywarn" hidden><b id="cl-keywarn-msg"></b><p data-i="cl_keyhow">Create a free account at elevenlabs.io, open Developers → API Keys, create a key, copy it, paste it into Settings → “ElevenLabs API key”, and press Save. Voice cloning needs a paid ElevenLabs plan (Starter or higher).</p><button class="btn small" id="cl-keygo" data-i="cl_keygo">Open Settings</button></div>
+  <div class="card">
+    <h3 data-i="cl_new">Create a cloned voice</h3>
+    <div class="row">
+      <div><label for="cl-name" data-i="cl_name">Voice name</label><input type="text" id="cl-name" placeholder="My voice"></div>
+      <div><label for="cl-files" data-i="cl_samples">Voice samples</label><input type="file" id="cl-files" accept="audio/*" multiple></div>
+    </div>
+    <div class="rec">
+      <div class="rec-head"><b data-i="rec_title">Or record your voice now</b> <span class="hint" data-i="rec_tip">Quiet room, 15–30 cm from the mic, normal speaking voice. Record at least 30 seconds in total.</span></div>
+      <div class="rec-read"><span class="hint" data-i="rec_read">Read this aloud (or say anything you like):</span><p id="rec-script"></p></div>
+      <div class="rec-row">
+        <button class="btn rec-btn" id="rec-go"><span class="dot"></span> <span id="rec-label">Start recording</span></button>
+        <span class="rec-time" id="rec-time">0:00</span>
+        <div class="meter"><div id="rec-meter"></div></div>
+      </div>
+      <div id="rec-list"></div>
+      <div class="hint" id="rec-total"></div>
+    </div>
+    <div class="checks"><label class="check"><input type="checkbox" id="cl-consent"> <span data-i="cl_consent">I confirm this is my voice or I have the speaker's permission</span></label></div>
+    <div class="btns"><button class="btn" id="cl-go" data-i="b_clone">Create cloned voice</button></div>
+    <div class="status" id="cl-status" role="status"></div>
+  </div>
+  <div class="card">
+    <h3 data-i="cl_speak">Speak with a cloned voice</h3>
+    <div class="row">
+      <div><label for="cl-pick" data-i="cl_voice">Cloned voice</label><select id="cl-pick"></select></div>
+      <div style="align-self:end" class="btns"><button class="btn ghost small" id="cl-refresh" data-i="b_refresh">Refresh list</button><button class="btn ghost small" id="cl-del" data-i="b_delvoice">Delete voice</button></div>
+    </div>
+    <label for="cl-text" data-i="tts_text">Text</label>
+    <textarea id="cl-text" rows="5"></textarea>
+    <div class="row">
+      <div><label><span data-i="stab">Stability</span> <span class="val" id="cl-stab-v">0.5</span></label><input type="range" id="cl-stab" min="0" max="1" step="0.05" value="0.5"></div>
+      <div><label><span data-i="sim">Similarity</span> <span class="val" id="cl-sim-v">0.75</span></label><input type="range" id="cl-sim" min="0" max="1" step="0.05" value="0.75"></div>
+    </div>
+    <div class="btns"><button class="btn" id="cl-speak" data-i="b_speak">Speak</button><button class="btn stop" id="cl-stop" data-i="b_stop">Stop</button></div>
+    <div class="status" id="cl-speak-status" role="status"></div><div class="bar" id="cl-bar"><div></div></div>
+    <div class="result" id="cl-out"></div>
+  </div>
+</section>
+
+<!-- MOVIE -->
+<section id="movie">
+  <div class="card">
+    <h3 data-i="mv_step1">Step 1 · AI story writer (optional)</h3>
+    <p class="note" style="margin:0" data-i="mv_step1_note">Type an idea and the AI writes the scenes, narration, picture descriptions and the main character's look.</p>
+    <label for="st-idea" data-i="st_idea">Story idea</label>
+    <textarea id="st-idea" rows="2" data-ip="st_ph" placeholder="e.g. A lonely robot finds a plant and brings a dead city back to life"></textarea>
+    <div class="row">
+      <div><label for="st-n" data-i="st_n">Scenes</label><input type="number" id="st-n" min="2" max="20" value="6"></div>
+      <div><label for="st-lang" data-i="st_lang">Language</label>
+        <select id="st-lang"><option value="Khmer">ខ្មែរ (Khmer)</option><option value="English" selected>English</option><option value="Thai">ไทย (Thai)</option><option value="Vietnamese">Tiếng Việt</option><option value="Chinese">中文 (Chinese)</option><option value="Japanese">日本語</option><option value="Korean">한국어</option><option value="French">Français</option><option value="Spanish">Español</option><option value="Indonesian">Bahasa Indonesia</option></select></div>
+    </div>
+    <div class="btns"><button class="btn" id="st-go" data-i="b_write">Write story</button><button class="btn stop" id="st-stop" data-i="b_stop">Stop</button></div>
+    <div class="status" id="st-status" role="status"></div><div class="bar" id="st-bar"><div></div></div>
+    <div class="title-out" id="st-title"></div>
+  </div>
+
+  <div class="card">
+    <h3 data-i="mv_step2">Step 2 · Make the movie</h3>
+    <label for="mv-story" data-i="mv_story">Story (one scene per line)</label>
+    <textarea id="mv-story" rows="8">A lonely robot wakes up in an abandoned city at sunrise.
+It finds a small green plant growing through the concrete.
+The robot carries the plant across the desert to find water.
+At last it reaches a lake, and the city begins to bloom again.</textarea>
+    <label for="mv-char" data-i="mv_char">Main character's look (keeps them the same in every scene)</label>
+    <input type="text" id="mv-char" data-ip="mv_char_ph" placeholder="e.g. a small rusty silver robot with round blue eyes and a red scarf">
+    <details><summary data-i="mv_prompts">Picture descriptions, one per scene (advanced, filled by the AI writer)</summary>
+      <textarea id="mv-prompts" rows="5" style="margin-top:8px"></textarea>
+      <div class="hint" data-i="mv_prompts_hint">If the number of lines differs from the story, the story text is used instead.</div>
+    </details>
+    <div class="row">
+      <div><label for="mv-style" data-i="mv_style">Visual style</label><select id="mv-style"></select></div>
+      <div><label for="mv-aspect" data-i="mv_aspect">Shape</label>
+        <select id="mv-aspect"><option value="16:9" data-i="o_169">16:9 Wide (YouTube)</option><option value="9:16" data-i="o_916">9:16 Tall (TikTok, Reels, Shorts)</option><option value="1:1" data-i="o_11">1:1 Square (Facebook, Instagram)</option></select></div>
+      <div><label for="mv-trans" data-i="mv_trans">Transition</label>
+        <select id="mv-trans"><option value="fade" data-i="o_fade">Fade</option><option value="dip to black" data-i="o_dip">Dip to black</option><option value="dissolve" data-i="o_diss">Dissolve</option><option value="slide" data-i="o_slide">Slide</option><option value="none" data-i="o_none">None (cut)</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="mv-visuals" data-i="mv_visuals">Visuals</label>
+        <select id="mv-visuals"><option value="images" data-i="o_imgs">AI pictures + camera motion (free)</option><option value="video" data-i="o_vid">AI video clips (Replicate, paid)</option></select></div>
+      <div id="mv-model-box" style="display:none"><label for="mv-model" data-i="mv_model">Replicate video model</label><input type="text" id="mv-model" value="minimax/video-01"></div>
+    </div>
+    <div class="row">
+      <div><label for="mv-narr" data-i="mv_narr">Narrator</label>
+        <select id="mv-narr"><option value="neural" data-i="o_neural">Natural voice (free)</option><option value="clone" data-i="o_myclone">My cloned voice (ElevenLabs)</option></select></div>
+      <div><label for="mv-voice" data-i="tts_voice">Voice</label><select id="mv-voice"></select></div>
+      <div><label><span data-i="speed">Speed</span> <span class="val" id="mv-rate-v">0%</span></label><input type="range" id="mv-rate" min="-50" max="50" step="5" value="0"></div>
+    </div>
+    <div class="row">
+      <div><label for="mv-music" data-i="mv_music">Background music (optional)</label><input type="file" id="mv-music" accept="audio/*"></div>
+      <div><label><span data-i="mv_vol">Music volume</span> <span class="val" id="mv-vol-v">0.15</span></label><input type="range" id="mv-vol" min="0" max="1" step="0.05" value="0.15"></div>
+    </div>
+    <div class="checks"><label class="check"><input type="checkbox" id="mv-caps" checked> <span data-i="mv_caps">Burn in subtitles (+ SRT file)</span></label></div>
+    <div class="btns"><button class="btn" id="mv-go" data-i="b_movie">Generate movie</button><button class="btn stop" id="mv-stop" data-i="b_stop">Stop</button></div>
+    <div class="hint" id="mv-est"></div>
+    <div class="status" id="mv-status" role="status"></div><div class="bar" id="mv-bar"><div></div></div>
+    <div class="result" id="mv-out"></div>
+  </div>
+</section>
+
+<!-- LIBRARY -->
+<section id="lib">
+  <div class="filters" id="lib-filter">
+    <button data-f="" class="on" data-i="f_all">All</button><button data-f="downloads" data-i="f_dl">Downloads</button><button data-f="voice" data-i="f_voice">Voiceovers</button><button data-f="clone" data-i="f_clone">Cloned voice</button><button data-f="movies" data-i="f_movies">Movies</button>
+    <button id="lib-open" class="btn ghost small" style="margin-left:auto" data-i="b_openfolder">Open folder</button>
+  </div>
+  <div id="lib-preview"></div>
+  <table><thead><tr><th data-i="c_name">Name</th><th class="size" data-i="c_size">Size</th><th class="date" data-i="c_date">Date</th><th></th></tr></thead><tbody id="lib-rows"></tbody></table>
+</section>
+
+<!-- SETTINGS -->
+<section id="set">
+  <p class="note" data-i="s_note">API keys are optional. Downloading, text to voice, the AI writer and the free movie mode work without them. Keys are stored only on this computer.</p>
+  <label for="s-an"><span data-i="s_an">Anthropic API key — better AI story writing with Claude</span> (platform.claude.com) <span class="val" id="s-an-v"></span></label>
+  <input type="password" id="s-an" data-ip="s_keep" placeholder="Leave empty to keep the current key" autocomplete="off">
+  <label for="s-el"><span data-i="s_el">ElevenLabs API key — voice cloning</span> (elevenlabs.io) <span class="val" id="s-el-v"></span></label>
+  <input type="password" id="s-el" data-ip="s_keep" placeholder="Leave empty to keep the current key" autocomplete="off">
+  <label for="s-rp"><span data-i="s_rp">Replicate API token — real AI video clips</span> (replicate.com) <span class="val" id="s-rp-v"></span></label>
+  <input type="password" id="s-rp" data-ip="s_keep" placeholder="Leave empty to keep the current key" autocomplete="off">
+  <label for="s-po"><span data-i="s_po">Pollinations API key — removes the 45-second wait for free pictures and story writing</span> (enter.pollinations.ai) <span class="val" id="s-po-v"></span></label>
+  <input type="password" id="s-po" data-ip="s_keep" placeholder="Leave empty to keep the current key" autocomplete="off">
+  <div class="btns"><button class="btn" id="s-go" data-i="b_save">Save</button><button class="btn ghost" id="s-clear" data-i="b_clearkeys">Remove all saved keys</button></div>
+  <div class="status" id="s-status" role="status"></div>
+  <p class="note" style="margin-top:24px"><span data-i="s_out">Your files are saved in:</span> <code id="s-out"></code></p>
+  <h3 data-i="dev_head" style="margin-top:28px">Use on phones and other devices</h3>
+  <div id="dev-box" class="note"></div>
+</section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------------- Khmer / English ---------------- */
+const KM = {
+  app:"AI Media Studio", tagline:"ទាញយកវីដេអូ បង្កើតសំឡេងនិទាន ចម្លងសំឡេង និងបង្កើតភាពយន្តដោយ AI។",
+  t_dl:"ទាញយកវីដេអូ", t_tts:"អត្ថបទទៅជាសំឡេង", t_clone:"ចម្លងសំឡេង", t_movie:"ភាពយន្ត AI", t_lib:"បណ្ណាល័យ", t_set:"ការកំណត់",
+  dl_note:"ប្រើបានជាមួយ YouTube, TikTok, Facebook, Instagram, X និងគេហទំព័រជាង ១០០០ ទៀត។ សូមទាញយកតែវីដេអូដែលអ្នកមានសិទ្ធិប្រើប៉ុណ្ណោះ។",
+  dl_links:"Link វីដេអូ (មួយបន្ទាត់មួយ link ប្រសិនបើមានច្រើន)", dl_saveas:"រក្សាទុកជា", dl_quality:"គុណភាព", dl_login:"ប្រើការ login ពី (វីដេអូឯកជន)",
+  o_mp4:"វីដេអូ (MP4)", o_mp3:"តែសំឡេង (MP3)", o_best:"ល្អបំផុត (ចាក់បានគ្រប់កន្លែង)", o_max:"ខ្ពស់បំផុត ដល់ 4K (ប្រហែលចាក់មិនបានគ្រប់កន្លែង)", o_nologin:"មិនប្រើ login",
+  dl_pl:"Playlist ទាំងមូល (រហូតដល់ ៥០ វីដេអូ)", dl_subs:"ចំណងជើងរង (SRT)", dl_thumb:"រូបតំណាង (thumbnail)",
+  b_download:"ទាញយក", b_stop:"បញ្ឈប់", b_voice:"បង្កើតសំឡេង", b_preview:"ស្តាប់សំឡេងសាក", b_clone:"បង្កើតសំឡេងចម្លង", b_refresh:"ផ្ទុកបញ្ជីឡើងវិញ", b_delvoice:"លុបសំឡេង",
+  b_speak:"និយាយ", b_write:"សរសេររឿង", b_movie:"បង្កើតភាពយន្ត", b_openfolder:"បើក folder", b_save:"រក្សាទុក", b_clearkeys:"លុប key ទាំងអស់",
+  tts_note:"សំឡេងធម្មជាតិឥតគិតថ្លៃ ជាង ៧០ ភាសា រួមទាំងភាសាខ្មែរ (km-KH)។", tts_text:"អត្ថបទ", tts_ph:"វាយអត្ថបទដែលចង់ឲ្យសំឡេងអាន...",
+  tts_find:"ស្វែងរកសំឡេង (ឧ. km-KH, en-US, Female)", tts_voice:"សំឡេង", speed:"ល្បឿន", pitch:"កម្រិតសំឡេង", tts_srt:"បង្កើត file ចំណងជើងរង (SRT) ផងដែរ",
+  pw_set:"កំណត់លេខសម្ងាត់សម្រាប់ទូរស័ព្ទ និងឧបករណ៍ផ្សេង (យ៉ាងតិច ៦ តួ)", pw_change:"ប្តូរលេខសម្ងាត់ (ឧបករណ៍ទាំងអស់នឹងត្រូវចូលម្តងទៀត)",
+  pw_saved:"បានរក្សាទុកលេខសម្ងាត់។ ឥឡូវបើកអាសយដ្ឋានខាងលើនៅលើទូរស័ព្ទ។", pw_needed:"សូមកំណត់លេខសម្ងាត់ខាងក្រោម ទើបទូរស័ព្ទចូលប្រើបាន។",
+  dev_head:"ប្រើលើទូរស័ព្ទ និងឧបករណ៍ផ្សេងទៀត", signed_out:"សូមចូលប្រើម្តងទៀត", sign_out:"ចាកចេញ",
+  dev_on:"ឧបករណ៍ផ្សេងៗអាចប្រើបានឥឡូវនេះ។ នៅលើទូរស័ព្ទ ឬកុំព្យូទ័រផ្សេង សូមបើក browser ហើយវាយអាសយដ្ឋានមួយក្នុងចំណោមនេះ រួចបញ្ចូលលេខសម្ងាត់៖",
+  dev_nonet:"រកមិនឃើញបណ្តាញទេ។ សូមភ្ជាប់កុំព្យូទ័រទៅ Wi-Fi។",
+  dev_tips:"• ប្រើ Wi-Fi តែមួយជាមួយកុំព្យូទ័រនេះ។ អាសយដ្ឋានចាប់ផ្តើមដោយ 100. គឺសម្រាប់ Tailscale (ប្រើពីគ្រប់ទីកន្លែង)។<br>• កុំព្យូទ័រនេះត្រូវតែបើក ហើយផ្ទាំងខ្មៅរបស់កម្មវិធីត្រូវនៅបើក។<br>• ការថតសំឡេងលើទូរស័ព្ទត្រូវការ https (មើល README ផ្នែក Tailscale)។ ការ upload file ការទាញយក និងការបង្កើតភាពយន្តប្រើបានធម្មតា។",
+  dev_off:"ឥឡូវនេះ មានតែកុំព្យូទ័រនេះទេដែលប្រើបាន។ ដើម្បីប្រើលើទូរស័ព្ទ សូមបិទកម្មវិធី ហើយបើកវាឡើងវិញដោយចុចពីរដងលើ «Start AI Media Studio (all devices).bat»។ លើកដំបូង វានឹងសុំឱ្យអ្នកកំណត់លេខសម្ងាត់។ ប្រសិនបើ Windows សួរអំពី firewall សូមចុច Allow។",
+  cl_keyhow:"បង្កើតគណនីនៅ elevenlabs.io → បើក Developers → API Keys → បង្កើត key → ចម្លងវា → បិទភ្ជាប់ក្នុង «ការកំណត់» ត្រង់ «ElevenLabs API key» ហើយចុច «រក្សាទុក»។ ការចម្លងសំឡេងត្រូវការគម្រោងបង់ប្រាក់របស់ ElevenLabs (Starter ឡើងទៅ)។", cl_keygo:"បើកការកំណត់",
+  cl_note:"ត្រូវការ ElevenLabs API key (ក្នុងការកំណត់)។ សូម upload ការថតសំឡេងច្បាស់ៗ ១–៣ របស់មនុស្សម្នាក់ ប្រវែង ៣០ វិនាទី ដល់ ៣ នាទី ដោយគ្មានតន្ត្រី។",
+  cl_perm:"សូមចម្លងតែសំឡេងរបស់អ្នក ឬសំឡេងដែលម្ចាស់បានអនុញ្ញាតប៉ុណ្ណោះ។", cl_new:"បង្កើតសំឡេងចម្លង", cl_name:"ឈ្មោះសំឡេង", cl_samples:"ការថតសំឡេងគំរូ",
+  cl_consent:"ខ្ញុំបញ្ជាក់ថានេះជាសំឡេងរបស់ខ្ញុំ ឬម្ចាស់សំឡេងបានអនុញ្ញាត", cl_speak:"និយាយដោយសំឡេងចម្លង", cl_voice:"សំឡេងចម្លង", stab:"ស្ថិរភាព", sim:"ភាពដូច",
+  mv_step1:"ជំហានទី ១ · AI សរសេររឿង (ជាជម្រើស)", mv_step1_note:"វាយគំនិតមួយ ហើយ AI នឹងសរសេរឈុត ការនិទាន ការពិពណ៌នារូបភាព និងរូបរាងតួអង្គឲ្យ។",
+  st_idea:"គំនិតរឿង", st_ph:"ឧ. រ៉ូបូតឯកោម្នាក់រកឃើញដើមឈើ ហើយធ្វើឲ្យទីក្រុងស្លាប់មានជីវិតឡើងវិញ", st_n:"ចំនួនឈុត", st_lang:"ភាសា",
+  mv_step2:"ជំហានទី ២ · បង្កើតភាពយន្ត", mv_story:"រឿង (មួយបន្ទាត់មួយឈុត)", mv_char:"រូបរាងតួអង្គសំខាន់ (ធ្វើឲ្យតួអង្គដូចគ្នាគ្រប់ឈុត)",
+  mv_char_ph:"ឧ. រ៉ូបូតតូចពណ៌ប្រាក់ច្រេះ ភ្នែកមូលពណ៌ខៀវ ពាក់កន្សែងក្រហម", mv_prompts:"ការពិពណ៌នារូបភាព មួយបន្ទាត់មួយឈុត (កម្រិតខ្ពស់ AI សរសេរបំពេញឲ្យ)",
+  mv_prompts_hint:"បើចំនួនបន្ទាត់មិនស្មើនឹងរឿង កម្មវិធីនឹងប្រើអត្ថបទរឿងជំនួស។", mv_style:"រចនាប័ទ្មរូបភាព", mv_aspect:"ទម្រង់",
+  o_169:"16:9 ផ្តេក (YouTube)", o_916:"9:16 បញ្ឈរ (TikTok, Reels, Shorts)", o_11:"1:1 ការ៉េ (Facebook, Instagram)", mv_trans:"ការផ្លាស់ប្តូរឈុត",
+  o_fade:"រលាយ", o_dip:"រលាយទៅខ្មៅ", o_diss:"រលាយជាចំណុច", o_slide:"រំកិល", o_none:"គ្មាន (កាត់ត្រង់)", mv_visuals:"រូបភាព",
+  o_imgs:"រូបភាព AI + ចលនាកាមេរ៉ា (ឥតគិតថ្លៃ)", o_vid:"វីដេអូ AI (Replicate, បង់ប្រាក់)", mv_model:"ម៉ូដែលវីដេអូ Replicate", mv_narr:"អ្នកនិទាន",
+  o_neural:"សំឡេងធម្មជាតិ (ឥតគិតថ្លៃ)", o_myclone:"សំឡេងចម្លងរបស់ខ្ញុំ (ElevenLabs)", mv_music:"តន្ត្រីផ្ទៃខាងក្រោយ (ជាជម្រើស)", mv_vol:"កម្រិតតន្ត្រី",
+  mv_caps:"ដាក់ចំណងជើងរងលើវីដេអូ (+ file SRT)",
+  f_all:"ទាំងអស់", f_dl:"ការទាញយក", f_voice:"សំឡេងនិទាន", f_clone:"សំឡេងចម្លង", f_movies:"ភាពយន្ត", c_name:"ឈ្មោះ", c_size:"ទំហំ", c_date:"កាលបរិច្ឆេទ",
+  s_note:"API key មិនចាំបាច់ទេ។ ការទាញយក អត្ថបទទៅជាសំឡេង AI សរសេររឿង និងភាពយន្តឥតគិតថ្លៃ ដំណើរការដោយគ្មាន key។ Key ត្រូវបានរក្សាទុកតែលើកុំព្យូទ័រនេះប៉ុណ្ណោះ។",
+  s_an:"Anthropic API key — AI សរសេររឿងបានល្អជាងជាមួយ Claude", s_el:"ElevenLabs API key — ចម្លងសំឡេង", s_rp:"Replicate API token — វីដេអូ AI ពិតប្រាកដ",
+  s_po:"Pollinations API key — លែងរង់ចាំ ៤៥ វិនាទី សម្រាប់រូបភាព និងការសរសេររឿងឥតគិតថ្លៃ", s_keep:"ទុកទទេ ដើម្បីរក្សា key បច្ចុប្បន្ន", s_out:"ឯកសាររបស់អ្នកត្រូវបានរក្សាទុកនៅ៖",
+  // dynamic
+  done:"រួចរាល់", working:"កំពុងធ្វើ…", stopped:"បានបញ្ឈប់។", stopping:"កំពុងបញ្ឈប់…", save:"រក្សាទុក", play:"ចាក់", del:"លុប", saved:"✓ បានរក្សាទុក",
+  movie_ready:"ភាពយន្តរបស់អ្នករួចរាល់ហើយ។", scene_n:"ឈុតទី {n}", pic_desc:"ការពិពណ៌នារូបភាព", redo:"បង្កើតឈុតនេះឡើងវិញ",
+  scenes_head:"ឈុតនីមួយៗ", redo_hint:"មិនពេញចិត្តឈុតណាមួយ? កែអត្ថបទ ឬការពិពណ៌នារូបភាព ជ្រើសរូបភាព/វីដេអូរបស់អ្នក ឬថតការនិទានដោយសំឡេងរបស់អ្នក ហើយចុចប៊ូតុងខាងក្រោម។ ពេលប្តូរតែការនិទាន រូបភាពនៅដដែល។ មានតែឈុតនោះទេដែលត្រូវបង្កើតថ្មី ហើយភាពយន្តនឹងភ្ជាប់ឡើងវិញ។",
+  scene_redone:"ឈុតទី {n} ត្រូវបានបង្កើតឡើងវិញ ហើយភាពយន្តបានធ្វើបច្ចុប្បន្នភាព។",
+  own_pick:"ប្រើរូបភាព/វីដេអូ/សំឡេងរបស់ខ្ញុំ", own_use:"ប្រើ file នេះ",
+  narration:"ការនិទាន", rec_narr:"ថតការនិទានដោយសំឡេងខ្ញុំ", use_narr:"ប្រើការនិទានរបស់ខ្ញុំ", my_voice:"សំឡេងខ្ញុំ",
+  narr_read:"កំពុងថត… អានអត្ថបទខាងលើ រួចចុច «បញ្ឈប់ការថត»។", narr_ready:"ស្តាប់ខាងលើ។ ពេញចិត្តហើយ ចុចប៊ូតុងខាងក្រោម (ឬថតម្តងទៀត)។",
+  rec_title:"ឬថតសំឡេងរបស់អ្នកឥឡូវនេះ", rec_tip:"នៅកន្លែងស្ងាត់ ចម្ងាយ ១៥–៣០ សង់ទីម៉ែត្រពីមីក្រូហ្វូន និយាយធម្មតា។ ថតឲ្យបានយ៉ាងហោចណាស់ ៣០ វិនាទីសរុប។",
+  rec_read:"អានអត្ថបទនេះខ្លាំងៗ (ឬនិយាយអ្វីក៏បាន)៖", rec_start:"ចាប់ផ្តើមថត", rec_stop:"បញ្ឈប់ការថត",
+  rec_n:"ការថតទី {n}", rec_total:"សរុប {t} — {msg}", rec_more:"ថតបន្ថែមទៀត (ណែនាំ ៣០ វិនាទី ឬច្រើនជាងនេះ)", rec_ok:"ល្អ! អាចបង្កើតសំឡេងចម្លងបានហើយ",
+  rec_denied:"មិនអាចប្រើមីក្រូហ្វូនបានទេ។ សូមអនុញ្ញាតមីក្រូហ្វូននៅក្នុង browser (រូបសោរ/កាមេរ៉ាខាងឆ្វេង address bar) ហើយព្យាយាមម្តងទៀត។",
+  rec_nomic:"រកមិនឃើញមីក្រូហ្វូនទេ។ សូមភ្ជាប់មីក្រូហ្វូន ឬកាស ហើយព្យាយាមម្តងទៀត។", rec_unsupported:"Browser នេះមិនអាចថតសំឡេងបានទេ។ សូមប្រើ Chrome ឬ Edge។",
+  rec_quiet:"សំឡេងខ្សោយពេក — សូមនិយាយឲ្យជិតមីក្រូហ្វូនជាងនេះ", rec_none:"សូម upload file ឬថតសំឡេងជាមុនសិន។", story_ready:"រឿងរួចរាល់! សូមពិនិត្យ ហើយចុច «បង្កើតភាពយន្ត»។", no_clones:"មិនទាន់មានសំឡេងចម្លង",
+  need_el:"សូមដាក់ ElevenLabs key ក្នុងការកំណត់", confirm_del:"លុប file នេះជាអចិន្ត្រៃយ៍?", confirm_delvoice:"លុបសំឡេងចម្លងនេះពី ElevenLabs?",
+  confirm_keys:"លុប API key ទាំងអស់ចេញពីកុំព្យូទ័រនេះ?", keys_removed:"បានលុប key ទាំងអស់។", empty_lib:"មិនទាន់មាន file នៅឡើយ។",
+  est:"រយៈពេលប៉ាន់ស្មាន៖ ប្រហែល {m} នាទី (រូបភាពឥតគិតថ្លៃ ១ រូប / ៤៥ វិនាទី)", chars:"{n} តួអក្សរ", voice_created:"បានបង្កើតសំឡេង «{n}»។",
+  voice_deleted:"បានលុបសំឡេង។", uploading:"កំពុង upload និងបង្កើតសំឡេង…", voices_err:"មិនអាចផ្ទុកបញ្ជីសំឡេងបាន (ត្រូវការអ៊ីនធឺណិត)",
+};
+const EN = { done:"Done", working:"Working…", stopped:"Stopped.", stopping:"Stopping…", save:"Save", play:"Play", del:"Delete", saved:"✓ saved",
+  movie_ready:"Your movie is ready.", scene_n:"Scene {n}", pic_desc:"Picture description", redo:"Redo this scene",
+  scenes_head:"Scenes", redo_hint:"Not happy with a scene? Edit its text or picture description, pick your own picture or video, or record the narration in your own voice, then press the button below it. When only the narration changes, the picture is kept. Only that scene is made again, then the movie is rebuilt.",
+  scene_redone:"Scene {n} was remade and the movie updated.",
+  own_pick:"Use my own picture/video/audio", own_use:"Use this file",
+  narration:"Narration", rec_narr:"Record the narration with my voice", use_narr:"Use my narration", my_voice:"my voice",
+  narr_read:"Recording… read the text above, then press “Stop recording”.", narr_ready:"Listen above. Happy with it? Press the button below (or record again).",
+  rec_start:"Start recording", rec_stop:"Stop recording", rec_n:"Recording {n}", rec_total:"Total {t} — {msg}",
+  rec_more:"record more (30 seconds or more recommended)", rec_ok:"good! You can create the cloned voice now",
+  rec_denied:"The microphone is blocked. Allow it in the browser (the icon at the left of the address bar) and try again.",
+  rec_nomic:"No microphone found. Plug in a microphone or headset and try again.", rec_unsupported:"This browser can't record audio. Use Chrome or Edge.",
+  rec_quiet:"Very quiet — move closer to the microphone", rec_none:"Upload a file or record your voice first.", story_ready:"Story ready! Check it, then press “Generate movie”.", no_clones:"No cloned voices yet",
+  pw_set:"Choose a password for phones and other devices (at least 6 characters)", pw_change:"Change the password (all devices must sign in again)",
+  pw_saved:"Password saved. Now open the address above on your phone.", pw_needed:"Set a password below so phones can sign in.",
+  signed_out:"Please sign in again", sign_out:"Sign out",
+  dev_on:"Other devices can use the studio now. On a phone or another computer, open a browser, type one of these addresses, and enter the password:",
+  dev_nonet:"No network found. Connect this computer to Wi-Fi.",
+  dev_tips:"• Use the same Wi-Fi as this computer. An address starting with 100. is for Tailscale (use from anywhere).<br>• This computer must stay on, with the studio's black window open.<br>• Recording with a phone's microphone needs https (see the Tailscale part of the README). Uploading, downloading and making movies work as usual.",
+  dev_off:"Right now only this computer can use the studio. To use it on a phone, close the studio and start it again by double-clicking “Start AI Media Studio (all devices).bat”. The first time, it asks you to choose a password. If Windows asks about the firewall, press Allow.",
+  need_el:"Add an ElevenLabs key in Settings", confirm_del:"Delete this file permanently?", confirm_delvoice:"Delete this cloned voice from ElevenLabs?",
+  confirm_keys:"Remove all saved API keys from this computer?", keys_removed:"All keys removed.", empty_lib:"No files yet.",
+  est:"Estimated time: about {m} min (free pictures: 1 every 45 s)", chars:"{n} characters", voice_created:"Voice “{n}” created.",
+  voice_deleted:"Voice deleted.", uploading:"Uploading samples and creating the voice…", voices_err:"Could not load voices (internet needed)" };
+// server messages → Khmer (matched by start of message)
+const KM_MSG = [
+  [/^Paste a video link first/, "សូមបិទភ្ជាប់ link វីដេអូជាមុនសិន។"], [/^Type some text first/, "សូមវាយអត្ថបទជាមុនសិន។"],
+  [/^Download failed: (.*)/s, "ទាញយកមិនបាន៖ $1"], [/^None of the links could be downloaded:(.*)/s, "មិនអាចទាញយក link ណាមួយបានទេ៖$1"],
+  [/^Write your story first/, "សូមសរសេររឿងជាមុនសិន (មួយបន្ទាត់មួយឈុត)។"], [/^Please keep it to 30 scenes/, "សូមកុំឲ្យលើសពី ៣០ ឈុត។"],
+  [/^Type a story idea first/, "សូមវាយគំនិតរឿងជាមុនសិន។"], [/^Add your ElevenLabs API key/, "សូមដាក់ ElevenLabs API key ក្នុងការកំណត់ជាមុនសិន។"],
+  [/^Your ElevenLabs plan does not include voice cloning/, "គម្រោង ElevenLabs របស់អ្នកមិនមានការចម្លងសំឡេងទេ។ ការចម្លងសំឡេងត្រូវការគម្រោង Starter ឡើងទៅ (បង់ប្រាក់)។"],
+  [/^Your ElevenLabs account is out of credits/, "គណនី ElevenLabs របស់អ្នកអស់ credit សម្រាប់ខែនេះហើយ។"],
+  [/^Your ElevenLabs API key is missing a permission/, "ElevenLabs API key របស់អ្នកខ្វះសិទ្ធិ។ នៅ elevenlabs.io បើក Developers → API Keys កែ key ហើយអនុញ្ញាត Voices (write) និង Text to Speech (ឬបង្កើត key ដែលមានសិទ្ធិពេញ) រួចរក្សាទុកក្នុងការកំណត់។"],
+  [/^Could not reach ElevenLabs/, "មិនអាចភ្ជាប់ទៅ ElevenLabs បានទេ។ សូមពិនិត្យអ៊ីនធឺណិត ហើយសាកម្តងទៀត។"],
+  [/^Your ElevenLabs API key is not valid/, "ElevenLabs API key របស់អ្នកមិនត្រឹមត្រូវ។ សូមចម្លងវាម្តងទៀតពី elevenlabs.io ។"],
+  [/^Please confirm you own this voice/, "សូមបញ្ជាក់ថាអ្នកជាម្ចាស់សំឡេង ឬមានការអនុញ្ញាត។"], [/^Upload at least one/, "សូម upload ការថតសំឡេងច្បាស់ៗយ៉ាងហោចណាស់មួយ។"],
+  [/^Create or pick a cloned voice/, "សូមបង្កើត ឬជ្រើសសំឡេងចម្លងជាមុនសិន។"], [/^Pick a cloned voice in the Voice clone tab/, "សូមជ្រើសសំឡេងចម្លងក្នុងផ្ទាំង «ចម្លងសំឡេង» ឬប្រើសំឡេងធម្មជាតិ។"],
+  [/^AI video clips need a Replicate/, "វីដេអូ AI ត្រូវការ Replicate API token (ក្នុងការកំណត់)។"], [/^Your Replicate API token is not valid/, "Replicate token របស់អ្នកមិនត្រឹមត្រូវ។"],
+  [/^Your Anthropic API key is not valid/, "Anthropic API key របស់អ្នកមិនត្រឹមត្រូវ។"],
+  [/^The image service did not answer/, "សេវារូបភាពមិនឆ្លើយតប។ សូមព្យាយាមម្តងទៀតក្នុងមួយនាទី។"],
+  [/^The voice service did not answer/, "សេវាសំឡេងមិនឆ្លើយតប។ សូមពិនិត្យអ៊ីនធឺណិត ហើយព្យាយាមម្តងទៀត។"],
+  [/^The free story writer did not answer/, "AI សរសេររឿងឥតគិតថ្លៃមិនឆ្លើយតប។ សូមព្យាយាមម្តងទៀត ឬដាក់ Anthropic key។"],
+  [/^Scene (\d+)\/(\d+): voice/, "ឈុត $1/$2៖ កំពុងបង្កើតសំឡេង"], [/^Scene (\d+)\/(\d+): picture/, "ឈុត $1/$2៖ កំពុងបង្កើតរូបភាព"],
+  [/^Scene (\d+)\/(\d+): rendering/, "ឈុត $1/$2៖ កំពុងបង្កើតវីដេអូ"], [/^Scene (\d+)\/(\d+): waiting (\d+)s.*/, "ឈុត $1/$2៖ រង់ចាំ $3 វិនាទី (កំណត់រូបភាពឥតគិតថ្លៃ)"],
+  [/^Scene (\d+)\/(\d+): making video clip \((\d+)s\)/, "ឈុត $1/$2៖ កំពុងបង្កើតវីដេអូ AI ($3 វិនាទី)"], [/^Scene (\d+)\/(\d+): retrying/, "ឈុត $1/$2៖ កំពុងព្យាយាមម្តងទៀត"],
+  [/^Joining scenes/, "កំពុងភ្ជាប់ឈុត"], [/^ffmpeg is not installed/, "មិនទាន់បានដំឡើង ffmpeg ទេ។ នៅលើ Windows បើក PowerShell ហើយវាយ  winget install Gyan.FFmpeg  រួចបើកកម្មវិធីឡើងវិញ។"], [/^The password needs at least/, "លេខសម្ងាត់ត្រូវមានយ៉ាងតិច ៦ តួ។"], [/^Set a password in Settings/, "សូមកំណត់លេខសម្ងាត់ក្នុង «ការកំណត់» នៅលើកុំព្យូទ័រជាមុនសិន។"],
+  [/^That recording could not be read/, "មិនអាចអានការថតនេះបានទេ។ សូមថតម្តងទៀត ឬប្រើ file MP3/M4A/WAV។"], [/^The recording is silent/, "ការថតគ្មានសំឡេងទេ។ សូមពិនិត្យមីក្រូហ្វូន ហើយថតម្តងទៀត។"],
+  [/^That picture could not be opened/, "មិនអាចបើករូបភាពនេះបានទេ។ សូមប្រើ JPG, PNG ឬ WEBP។"], [/^That video could not be read/, "មិនអាចអានវីដេអូនេះបានទេ។ សូមប្រើ MP4 ឬ MOV។"],
+  [/^Upload a picture/, "សូម upload រូបភាព (JPG, PNG, WEBP) ឬវីដេអូ (MP4, MOV, WEBM)។"], [/^This movie can no longer be edited/, "ភាពយន្តនេះមិនអាចកែបានទៀតទេ (file ឈុតត្រូវបានលុបក្រោយ ៧ ថ្ងៃ)។ សូមបង្កើតម្តងទៀត។"], [/^Adding music/, "កំពុងដាក់តន្ត្រី"], [/^Downloading (\d+)\/(\d+)/, "កំពុងទាញយក $1/$2"], [/^Downloading/, "កំពុងទាញយក"],
+  [/^Link (\d+)\/(\d+): (.*)/, "Link $1/$2៖ $3"], [/^Processing/, "កំពុងរៀបចំ"], [/^Making voice (\d+)\/(\d+)/, "កំពុងបង្កើតសំឡេង $1/$2"],
+  [/^Writing the story with Claude/, "Claude កំពុងសរសេររឿង"], [/^Writing the story/, "កំពុងសរសេររឿង"], [/^Waiting (\d+)s \(free writer limit\)/, "រង់ចាំ $1 វិនាទី (កំណត់ឥតគិតថ្លៃ)"],
+  [/^Speaking part (\d+)\/(\d+)/, "កំពុងនិយាយផ្នែក $1/$2"], [/^Starting/, "កំពុងចាប់ផ្តើម"], [/^Stopped\./, "បានបញ្ឈប់។"],
+  [/^(\d+) of (\d+) links downloaded/, "បានទាញយក $1 ក្នុងចំណោម $2 link"],
+];
+let LANG = localStorage.getItem("lang") || "km";
+const t = (k, vars = {}) => ((LANG === "km" ? KM[k] : EN[k]) || EN[k] || k).replace(/\{(\w+)\}/g, (_, v) => vars[v]);
+// The Khmer text replaces the whole message (not only the matched start, which left English behind).
+function trMsg(m) { if (LANG !== "km" || !m) return m; for (const [re, rep] of KM_MSG) if (re.test(m)) return m.replace(new RegExp(re.source + "[\\s\\S]*", re.flags), rep); return m; }
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i]").forEach(e => { if (!e.dataset.en) e.dataset.en = e.innerHTML; e.innerHTML = LANG === "km" && KM[e.dataset.i] ? KM[e.dataset.i] : e.dataset.en; });
+  document.querySelectorAll("[data-ip]").forEach(e => { if (!e.dataset.enp) e.dataset.enp = e.placeholder; e.placeholder = LANG === "km" && KM[e.dataset.ip] ? KM[e.dataset.ip] : e.dataset.enp; });
+  document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
+  updateCount(); estimate(); if (window.LIB) renderLib(); if (typeof renderRecs === "function") renderRecs();
+  if (!$("cl-keywarn").hidden) loadClones();
+  if (typeof loadAccess === "function" && $("dev-box").innerHTML) loadAccess();
+}
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { LANG = b.dataset.lang; localStorage.setItem("lang", LANG); applyLang(); });
+
+/* ---------------- helpers ---------------- */
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button, section").forEach(e => e.classList.remove("on"));
+  b.classList.add("on"); $(b.dataset.tab).classList.add("on");
+  if (b.dataset.tab === "lib") loadLib();
+});
+const bindVal = (id, fmt) => { const f = () => $(id + "-v").textContent = fmt($(id).value); $(id).addEventListener("input", f); f(); };
+bindVal("tts-rate", v => v + "%"); bindVal("tts-pitch", v => v + " Hz"); bindVal("mv-rate", v => v + "%");
+bindVal("cl-stab", v => v); bindVal("cl-sim", v => v); bindVal("mv-vol", v => v);
+
+function status(id, msg, kind = "") { const s = $(id); s.textContent = trMsg(msg); s.className = "status " + kind; }
+async function api(url, opts = {}) {
+  const r = await fetch(url, opts);
+  if (r.status === 401) { location.href = "/login"; throw new Error(t("signed_out")); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`); return j;
+}
+const postJSON = (url, body) => api(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+const isAudio = n => /\.(mp3|m4a|wav|opus|ogg)$/i.test(n), isVideo = n => /\.(mp4|webm|mkv|mov)$/i.test(n), isImage = n => /\.(jpg|jpeg|png|webp)$/i.test(n);
+const media = (f, name) => isAudio(name) ? `<audio controls src="${f}"></audio>` : isVideo(name) ? `<video controls src="${f}"></video>` : isImage(name) ? `<img src="${f}" style="max-width:100%;border-radius:8px">` : "";
+const linkList = files => `<div class="links">${files.map(f => `<a href="${f.url}?dl=1" download>⬇ ${esc(f.name)}</a>`).join("")}</div>`;
+
+async function runJob(startPromise, ids, onDone) {
+  const { btn, stop, statusId, barId } = ids;
+  btn.disabled = true; stop.style.display = "inline-block"; stop.disabled = false;
+  const bar = $(barId); let jid = null;
+  stop.onclick = async () => { stop.disabled = true; status(statusId, t("stopping")); if (jid) await postJSON(`/api/job/${jid}/cancel`, {}).catch(() => {}); };
+  try {
+    ({ job: jid } = await startPromise);
+    bar.style.display = "block";
+    while (true) {
+      const j = await api("/api/job/" + jid);
+      bar.firstElementChild.style.width = Math.round(j.progress * 100) + "%";
+      if (j.status === "running") status(statusId, `${trMsg(j.message)}… ${Math.round(j.progress * 100)}%`);
+      else if (j.status === "cancelled") { status(statusId, t("stopped"), "warn"); break; }
+      else if (j.status === "error") throw new Error(j.message);
+      else { await onDone(j); break; }
+      await new Promise(r => setTimeout(r, 1000));
+    }
+  } catch (e) { status(statusId, e.message, "err"); }
+  finally { bar.style.display = "none"; btn.disabled = false; stop.style.display = "none"; }
+}
+
+/* ---------------- Download ---------------- */
+$("dl-go").onclick = () => {
+  $("dl-out").innerHTML = "";
+  runJob(postJSON("/api/download", { url: $("dl-url").value, mode: $("dl-mode").value, quality: $("dl-q").value,
+      playlist: $("dl-pl").checked, subtitles: $("dl-subs").checked, thumbnail: $("dl-thumb").checked, browser: $("dl-browser").value }),
+    { btn: $("dl-go"), stop: $("dl-stop"), statusId: "dl-status", barId: "dl-bar" },
+    j => {
+      status("dl-status", (j.title ? (LANG === "km" ? "រួចរាល់៖ " : "Done: ") + trMsg(j.title) : t("done")) + (j.warning ? "\n" + j.warning : ""), j.warning ? "warn" : "ok");
+      const first = j.files.find(f => isVideo(f.name) || isAudio(f.name));
+      $("dl-out").innerHTML = (first ? media(first.url, first.name) : "") + linkList(j.files);
+    });
+};
+
+/* ---------------- Voices ---------------- */
+let VOICES = [];
+const voiceOpt = v => `<option value="${v.id}">${v.id} (${v.gender === "Female" ? (LANG === "km" ? "ស្រី" : "Female") : (LANG === "km" ? "ប្រុស" : "Male")})</option>`;
+function fillVoices(sel, list, pick) { sel.innerHTML = list.map(voiceOpt).join(""); if (pick && list.some(v => v.id === pick)) sel.value = pick; }
+api("/api/voices").then(v => { VOICES = v;
+  const def = LANG === "km" ? "km-KH-SreymomNeural" : "en-US-AndrewNeural";
+  fillVoices($("tts-voice"), v, def); fillVoices($("mv-voice"), v, def);
+}).catch(() => status("tts-status", t("voices_err"), "err"));
+$("tts-find").oninput = () => { const q = $("tts-find").value.toLowerCase();
+  const list = VOICES.filter(v => `${v.id} ${v.gender} ${v.locale}`.toLowerCase().includes(q)); fillVoices($("tts-voice"), list.length ? list : VOICES); };
+function updateCount() { const n = $("tts-text").value.length; $("tts-count").textContent = n ? "· " + t("chars", { n }) : ""; }
+$("tts-text").oninput = updateCount;
+
+const ttsRun = text => runJob(postJSON("/api/tts", { text, voice: $("tts-voice").value, rate: +$("tts-rate").value, pitch: +$("tts-pitch").value, srt: $("tts-srt").checked }),
+  { btn: $("tts-go"), stop: $("tts-stop"), statusId: "tts-status", barId: "tts-bar" },
+  j => { status("tts-status", t("done"), "ok"); $("tts-out").innerHTML = media(j.file, j.name) + linkList(j.files); });
+$("tts-go").onclick = () => { $("tts-out").innerHTML = ""; ttsRun($("tts-text").value); };
+$("tts-preview").onclick = () => {
+  const v = $("tts-voice").value, km = v.startsWith("km-");
+  const sample = ($("tts-text").value.trim().split(/(?<=[.!?។])\s/)[0] || "").slice(0, 120) || (km ? "សួស្តី! នេះជាសំឡេងរបស់ខ្ញុំ។" : "Hello! This is how my voice sounds.");
+  const save = $("tts-srt").checked; $("tts-srt").checked = false; ttsRun(sample); $("tts-srt").checked = save;
+};
+
+/* ---------------- Clone ---------------- */
+async function loadClones(pick) {
+  try { const v = await api("/api/clones");
+    $("cl-pick").innerHTML = v.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("") || `<option value="">${t("no_clones")}</option>`;
+    if (pick) $("cl-pick").value = pick;
+    $("cl-keywarn").hidden = true;
+  } catch (e) {
+    $("cl-pick").innerHTML = `<option value="">${t("need_el")}</option>`;
+    $("cl-keywarn-msg").textContent = "⚠ " + trMsg(e.message);
+    $("cl-keywarn").hidden = !/ElevenLabs|API key/i.test(e.message);   // missing or wrong key
+  }
+}
+$("cl-keygo").onclick = () => { document.querySelector('nav button[data-tab="set"]').click(); $("s-el").focus(); };
+$("cl-refresh").onclick = () => loadClones();
+/* -------- record a voice sample with the microphone -------- */
+const REC_SCRIPT = {
+  km: "សួស្តី! ខ្ញុំកំពុងថតសំឡេងរបស់ខ្ញុំ ដើម្បីបង្កើតសំឡេងចម្លង។ ថ្ងៃនេះអាកាសធាតុល្អណាស់ ហើយខ្ញុំចង់ចែករំលែករឿងមួយជាមួយអ្នក។ កាលពីព្រឹកមិញ ខ្ញុំបានដើរលេងនៅមាត់ទន្លេ មើលទូកនេសាទ និងស្តាប់សំឡេងបក្សីច្រៀង។ ជីវិតសាមញ្ញ តែពោរពេញដោយសុភមង្គល។ អរគុណដែលបានស្តាប់ ហើយជួបគ្នាពេលក្រោយ!",
+  en: "Hello! I am recording my voice to create a voice clone. The weather is lovely today, and I would like to share a short story with you. This morning I walked along the river, watched the fishing boats and listened to the birds singing. A simple life, but full of happiness. Thank you for listening, and see you next time!" };
+const RECS = [];  // {blob, url, secs}
+let recState = null;
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function renderRecs() {
+  $("rec-script").textContent = REC_SCRIPT[LANG] || REC_SCRIPT.en;
+  $("rec-label").textContent = t(recState ? "rec_stop" : "rec_start");
+  $("rec-list").innerHTML = RECS.map((r, i) => `<div class="rec-item"><span>🎙 ${t("rec_n", { n: i + 1 })} · ${fmtT(r.secs)}</span>
+    <audio controls src="${r.url}"></audio><button class="btn ghost small" data-recdel="${i}">${t("del")}</button></div>`).join("");
+  $("rec-list").querySelectorAll("[data-recdel]").forEach(b => b.onclick = () => { URL.revokeObjectURL(RECS[b.dataset.recdel].url); RECS.splice(+b.dataset.recdel, 1); renderRecs(); });
+  const total = RECS.reduce((a, r) => a + r.secs, 0);
+  $("rec-total").textContent = RECS.length ? t("rec_total", { t: fmtT(total), msg: total >= 30 ? t("rec_ok") : t("rec_more") }) : "";
+}
+async function startRec() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return status("cl-status", t("rec_unsupported"), "err");
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { return status("cl-status", t(e.name === "NotFoundError" ? "rec_nomic" : "rec_denied"), "err"); }
+  const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+  const chunks = [], t0 = Date.now();
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  let loud = 0;
+  recState = { rec, stream, ctx };
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    clearInterval(recState.timer); cancelAnimationFrame(recState.raf);
+    stream.getTracks().forEach(tr => tr.stop()); ctx.close();
+    const secs = (Date.now() - t0) / 1000;
+    if (secs >= 1) { const blob = new Blob(chunks, { type: rec.mimeType || "audio/webm" }); RECS.push({ blob, url: URL.createObjectURL(blob), secs }); }
+    $("rec-go").classList.remove("on"); $("rec-label").textContent = t("rec_start"); $("rec-meter").style.width = "0";
+    status("cl-status", loud < 0.02 && secs >= 3 ? t("rec_quiet") : "", loud < 0.02 && secs >= 3 ? "warn" : "");
+    recState = null; renderRecs();
+  };
+  rec.start(1000);
+  $("rec-go").classList.add("on"); $("rec-label").textContent = t("rec_stop"); status("cl-status", "");
+  recState.timer = setInterval(() => { const s = (Date.now() - t0) / 1000; $("rec-time").textContent = fmtT(s); if (s >= 180) rec.stop(); }, 250);
+  const draw = () => { an.getFloatTimeDomainData(buf); let peak = 0; for (const v of buf) peak = Math.max(peak, Math.abs(v));
+    loud = Math.max(loud, peak); $("rec-meter").style.width = Math.min(100, peak * 140) + "%"; recState && (recState.raf = requestAnimationFrame(draw)); };
+  draw();
+}
+$("rec-go").onclick = () => recState ? recState.rec.stop() : startRec();
+renderRecs();
+
+$("cl-go").onclick = async () => {
+  if (recState) recState.rec.stop();
+  if (!$("cl-files").files.length && !RECS.length) return status("cl-status", t("rec_none"), "err");
+  const fd = new FormData(); fd.append("name", $("cl-name").value); fd.append("consent", $("cl-consent").checked);
+  for (const f of $("cl-files").files) fd.append("samples", f);
+  RECS.forEach((r, i) => fd.append("samples", new File([r.blob], `recording-${i + 1}.${/ogg/.test(r.blob.type) ? "ogg" : /mp4/.test(r.blob.type) ? "m4a" : "webm"}`, { type: r.blob.type })));
+  status("cl-status", t("uploading")); $("cl-go").disabled = true;
+  try { const v = await api("/api/clone", { method: "POST", body: fd }); status("cl-status", t("voice_created", { n: v.name }), "ok"); await loadClones(v.id); }
+  catch (e) { status("cl-status", e.message, "err"); } finally { $("cl-go").disabled = false; }
+};
+$("cl-del").onclick = async () => {
+  if (!$("cl-pick").value || !confirm(t("confirm_delvoice"))) return;
+  try { await postJSON("/api/clone_delete", { voice_id: $("cl-pick").value }); status("cl-speak-status", t("voice_deleted"), "ok"); loadClones(); }
+  catch (e) { status("cl-speak-status", e.message, "err"); }
+};
+$("cl-speak").onclick = () => { $("cl-out").innerHTML = "";
+  runJob(postJSON("/api/clone_tts", { text: $("cl-text").value, voice_id: $("cl-pick").value, stability: +$("cl-stab").value, similarity: +$("cl-sim").value }),
+    { btn: $("cl-speak"), stop: $("cl-stop"), statusId: "cl-speak-status", barId: "cl-bar" },
+    j => { status("cl-speak-status", t("done"), "ok"); $("cl-out").innerHTML = media(j.file, j.name) + linkList(j.files); }); };
+
+/* ---------------- Story writer + Movie ---------------- */
+api("/api/options").then(o => { $("mv-style").innerHTML = o.styles.map(x => `<option>${x}</option>`).join(""); });
+$("mv-visuals").onchange = () => { $("mv-model-box").style.display = $("mv-visuals").value === "video" ? "block" : "none"; estimate(); };
+$("mv-story").addEventListener("input", estimate);
+function sceneCount() { const l = $("mv-story").value.split("\n").filter(x => x.trim()).length; return l >= 2 ? l : $("mv-story").value.split(/(?<=[.!?។])\s+/).filter(x => x.trim()).length; }
+function estimate() { const n = sceneCount(); $("mv-est").textContent = n && $("mv-visuals").value === "images" ? t("est", { m: Math.max(1, Math.round(n * 50 / 60)) }) : ""; }
+const LANG_VOICE = { Khmer: "km-KH-SreymomNeural", English: "en-US-AndrewNeural", Thai: "th-TH-PremwadeeNeural", Vietnamese: "vi-VN-HoaiMyNeural",
+  Chinese: "zh-CN-XiaoxiaoNeural", Japanese: "ja-JP-NanamiNeural", Korean: "ko-KR-SunHiNeural", French: "fr-FR-DeniseNeural", Spanish: "es-ES-ElviraNeural", Indonesian: "id-ID-GadisNeural" };
+$("st-lang").value = LANG === "km" ? "Khmer" : "English";
+$("st-go").onclick = () => {
+  $("st-title").textContent = "";
+  runJob(postJSON("/api/story", { idea: $("st-idea").value, scenes: +$("st-n").value, language: $("st-lang").value, style: $("mv-style").value }),
+    { btn: $("st-go"), stop: $("st-stop"), statusId: "st-status", barId: "st-bar" },
+    j => { const s = j.story;
+      $("mv-story").value = s.scenes.map(x => x.narration.replace(/\s*\n\s*/g, " ")).join("\n");
+      $("mv-prompts").value = s.scenes.map(x => x.image_prompt.replace(/\s*\n\s*/g, " ")).join("\n");
+      $("mv-char").value = s.character || "";
+      $("st-title").textContent = s.title ? "🎬 " + s.title : "";
+      const v = LANG_VOICE[$("st-lang").value]; if (v) $("mv-voice").value = v;
+      status("st-status", t("story_ready"), "ok"); estimate();
+    });
+};
+$("mv-go").onclick = () => {
+  $("mv-out").innerHTML = "";
+  const fd = new FormData();
+  Object.entries({ story: $("mv-story").value, style: $("mv-style").value, visuals: $("mv-visuals").value, replicate_model: $("mv-model").value,
+    narrator: $("mv-narr").value, voice: $("mv-voice").value, clone_id: $("cl-pick").value, rate: $("mv-rate").value, captions: $("mv-caps").checked,
+    music_vol: $("mv-vol").value, aspect: $("mv-aspect").value, transition: $("mv-trans").value, character: $("mv-char").value, prompts: $("mv-prompts").value })
+    .forEach(([k, v]) => fd.append(k, v));
+  if ($("mv-music").files[0]) fd.append("music", $("mv-music").files[0]);
+  runJob(api("/api/movie", { method: "POST", body: fd }), { btn: $("mv-go"), stop: $("mv-stop"), statusId: "mv-status", barId: "mv-bar" },
+    j => { status("mv-status", t("movie_ready"), "ok"); showMovie(j); });
+};
+
+// Finished movie: player, files, and one card per scene with a "Redo this scene" button.
+// Microphone recorder shared by the scene cards: onTick(seconds, peak), onDone(blob, seconds, loudest).
+async function recordMic(onTick, onDone) {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error(t("rec_unsupported"));
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { throw new Error(t(e.name === "NotFoundError" ? "rec_nomic" : "rec_denied")); }
+  const mime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/webm", "audio/mp4"].find(m => MediaRecorder.isTypeSupported(m)) || "";
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+  const ctx = new AudioContext(), an = ctx.createAnalyser(); an.fftSize = 1024;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize), chunks = [], t0 = Date.now();
+  let loud = 0, raf;
+  const draw = () => { an.getFloatTimeDomainData(buf); let pk = 0; for (const v of buf) pk = Math.max(pk, Math.abs(v));
+    loud = Math.max(loud, pk); const secs = (Date.now() - t0) / 1000; onTick(secs, pk); if (secs >= 120) rec.stop(); raf = requestAnimationFrame(draw); };
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => { cancelAnimationFrame(raf); stream.getTracks().forEach(tr => tr.stop()); ctx.close();
+    onDone(new Blob(chunks, { type: rec.mimeType || "audio/webm" }), (Date.now() - t0) / 1000, loud); };
+  rec.start(500); draw();
+  return { stop: () => rec.state !== "inactive" && rec.stop() };
+}
+const audioExt = type => /ogg/.test(type) ? "ogg" : /mp4/.test(type) ? "m4a" : /mpeg/.test(type) ? "mp3" : /wav/.test(type) ? "wav" : "webm";
+
+// Finished movie: player, files, and one card per scene with picture, narration and redo tools.
+function showMovie(j) {
+  const ts = Date.now();  // narration files keep their name: make the browser load the new one
+  const cards = (j.scenes || []).map((sc, i) => `<div class="scene">
+      <div class="scene-media" data-media="${i}">${sc.image ? `<img src="${sc.image}" alt="">` : sc.video ? `<video src="${sc.video}" muted loop autoplay playsinline></video>` : ""}</div>
+      <h4>${t("scene_n", { n: i + 1 })}${sc.own_voice ? ` <span class="tag">🎙 ${t("my_voice")}</span>` : ""}</h4>
+      <textarea rows="3" data-text="${i}">${esc(sc.text)}</textarea>
+      <div class="narr"><span class="hint">🔊 ${t("narration")}</span><audio controls preload="none" src="${sc.audio}?v=${ts}" data-narr="${i}"></audio></div>
+      <div class="narr-rec">
+        <button class="btn ghost small" data-vrec="${i}">🎙 ${t("rec_narr")}</button>
+        <span class="rec-time" data-vtime="${i}"></span>
+        <div class="meter"><div data-vmeter="${i}"></div></div>
+      </div>
+      <div class="hint" data-vnote="${i}"></div>
+      <details><summary>${t("pic_desc")}</summary><textarea rows="4" data-prompt="${i}" style="margin-top:6px">${esc(sc.prompt)}</textarea></details>
+      <label class="btn ghost small own">📁 ${t("own_pick")}<input type="file" accept="image/*,video/*,audio/*" data-own="${i}" hidden></label>
+      <div class="hint" data-ownname="${i}"></div>
+      <button class="btn small" data-redo="${i}">↻ ${t("redo")}</button></div>`).join("");
+  $("mv-out").innerHTML = media(j.file, j.name) + linkList(j.files) +
+    (cards ? `<h3 class="scenes-head">${t("scenes_head")}</h3><p class="hint">${t("redo_hint")}</p><div class="scenes">${cards}</div>` : "");
+  const q = sel => $("mv-out").querySelector(sel);
+  const VOICE = {}, PIC = {};   // per scene: chosen narration (blob/file) and picture/clip file
+  let live = null;              // the recording in progress
+  const label = i => { q(`[data-redo="${i}"]`).textContent = VOICE[i] && !PIC[i] ? "✓ " + t("use_narr") : PIC[i] ? "✓ " + t("own_use") : "↻ " + t("redo"); };
+  const setVoice = (i, blob, name) => {
+    VOICE[i] = new File([blob], name, { type: blob.type });
+    const a = q(`[data-narr="${i}"]`); a.src = URL.createObjectURL(blob); a.preload = "auto";
+    q(`[data-vnote="${i}"]`).textContent = t("narr_ready");
+    label(i);
+  };
+  $("mv-out").querySelectorAll("[data-own]").forEach(inp => inp.onchange = () => {
+    const i = inp.dataset.own, f = inp.files[0];
+    if (!f) return;
+    if (f.type.startsWith("audio")) { setVoice(i, f, f.name); q(`[data-ownname="${i}"]`).textContent = f.name; return; }
+    const url = URL.createObjectURL(f);  // show the chosen file right away
+    q(`[data-media="${i}"]`).innerHTML = f.type.startsWith("video") ? `<video src="${url}" muted loop autoplay playsinline></video>` : `<img src="${url}" alt="">`;
+    q(`[data-ownname="${i}"]`).textContent = f.name;
+    PIC[i] = f; label(i);
+  });
+  $("mv-out").querySelectorAll("[data-vrec]").forEach(b => b.onclick = async () => {
+    const i = b.dataset.vrec;
+    if (live) { live.ctrl.stop(); return; }
+    q(`[data-vnote="${i}"]`).textContent = t("narr_read");
+    try {
+      const ctrl = await recordMic(
+        (secs, pk) => { q(`[data-vtime="${i}"]`).textContent = fmtT(secs); q(`[data-vmeter="${i}"]`).style.width = Math.min(100, pk * 140) + "%"; },
+        (blob, secs, loud) => {
+          live = null; b.classList.remove("on"); b.textContent = "🎙 " + t("rec_narr"); q(`[data-vmeter="${i}"]`).style.width = "0";
+          $("mv-out").querySelectorAll("[data-vrec]").forEach(x => x.disabled = false);
+          if (secs < 0.8) { q(`[data-vnote="${i}"]`).textContent = ""; return; }
+          setVoice(i, blob, `narration-${+i + 1}.${audioExt(blob.type)}`);
+          if (loud < 0.02) q(`[data-vnote="${i}"]`).textContent = t("rec_quiet");
+        });
+      live = { ctrl, i };
+      b.classList.add("on"); b.textContent = "■ " + t("rec_stop");
+      $("mv-out").querySelectorAll("[data-vrec]").forEach(x => x.disabled = x !== b);
+    } catch (e) { q(`[data-vnote="${i}"]`).textContent = e.message; }
+  });
+  $("mv-out").querySelectorAll("[data-redo]").forEach(b => b.onclick = () => {
+    const i = +b.dataset.redo;
+    if (live) live.ctrl.stop();
+    const all = [...$("mv-out").querySelectorAll("[data-redo]"), $("mv-go")];
+    all.forEach(x => x.disabled = true);
+    const fd = new FormData();
+    Object.entries({ project: j.project, scene: i, text: q(`[data-text="${i}"]`).value, prompt: q(`[data-prompt="${i}"]`).value })
+      .forEach(([k, v]) => fd.append(k, v));
+    if (PIC[i]) fd.append("visual", PIC[i]);
+    if (VOICE[i]) fd.append("voice", VOICE[i]);
+    runJob(api("/api/movie/redo", { method: "POST", body: fd }),
+      { btn: b, stop: $("mv-stop"), statusId: "mv-status", barId: "mv-bar" },
+      r => { status("mv-status", t("scene_redone", { n: i + 1 }), "ok"); showMovie(r); })
+      .finally(() => all.forEach(x => { if (document.body.contains(x)) x.disabled = false; }));
+  });
+}
+
+/* ---------------- Library ---------------- */
+let LIB_F = "";
+async function loadLib() { try { window.LIB = await api("/api/library"); renderLib(); } catch (e) { $("lib-rows").innerHTML = `<tr><td colspan="4" class="empty">${esc(e.message)}</td></tr>`; } }
+const fmtSize = b => b > 1e9 ? (b / 1e9).toFixed(1) + " GB" : b > 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " KB";
+function renderLib() {
+  const rows = (window.LIB || []).filter(i => !LIB_F || i.folder === LIB_F);
+  $("lib-rows").innerHTML = rows.length ? rows.map((i, n) => `<tr><td class="name">${esc(i.name)} <span class="tag">${esc(KM["f_" + ({downloads:"dl",voice:"voice",clone:"clone",movies:"movies"})[i.folder]] && LANG === "km" ? KM["f_" + ({downloads:"dl",voice:"voice",clone:"clone",movies:"movies"})[i.folder]] : i.folder)}</span></td>
+    <td class="size">${fmtSize(i.size)}</td><td class="date">${new Date(i.time * 1000).toLocaleString(LANG === "km" ? "km-KH" : undefined)}</td>
+    <td class="act">${media(i.url, i.name) ? `<button class="btn ghost small" data-play="${n}">${t("play")}</button> ` : ""}<a class="btn ghost small" style="text-decoration:none" href="${i.url}?dl=1" download>${t("save")}</a> <button class="btn ghost small" data-del="${n}">${t("del")}</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">${t("empty_lib")}</td></tr>`;
+  $("lib-rows").querySelectorAll("[data-play]").forEach(b => b.onclick = () => { const i = rows[b.dataset.play]; $("lib-preview").innerHTML = media(i.url, i.name).replace("<video", "<video autoplay").replace("<audio", "<audio autoplay"); $("lib-preview").scrollIntoView({ behavior: "smooth" }); });
+  $("lib-rows").querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { const i = rows[b.dataset.del];
+    if (!confirm(t("confirm_del") + "\n" + i.name)) return; await postJSON("/api/library/delete", { path: i.path }).catch(e => alert(e.message)); $("lib-preview").innerHTML = ""; loadLib(); });
+}
+document.querySelectorAll("#lib-filter [data-f]").forEach(b => b.onclick = () => { LIB_F = b.dataset.f; document.querySelectorAll("#lib-filter [data-f]").forEach(x => x.classList.toggle("on", x === b)); renderLib(); });
+// Other devices: where to open the studio, or how to turn it on.
+async function loadAccess() {
+  try {
+    const a = await api("/api/access");
+    $("lib-open").hidden = !a.local;
+    const pw = a.local ? `<label for="dev-pw">${t(a.password ? "pw_change" : "pw_set")}</label>
+      <div style="display:flex;gap:8px;max-width:460px"><input type="password" id="dev-pw" autocomplete="new-password" style="flex:1"><button class="btn" id="dev-pw-go">${t("b_save")}</button></div>
+      <div class="status" id="dev-pw-status" role="status"></div>` : "";
+    $("dev-box").innerHTML = (a.network && a.local && !a.password ? `<div class="keywarn"><b>⚠ ${t("pw_needed")}</b></div>` : "") + (a.network
+      ? `<p>${t("dev_on")}</p>${a.urls.map(u => `<p><code style="font-size:17px">${esc(u)}</code></p>`).join("") || `<p>${t("dev_nonet")}</p>`}<p>${t("dev_tips")}</p>`
+        + (a.local ? "" : `<p><a href="/logout">${t("sign_out")}</a></p>`)
+      : `<p>${t("dev_off")}</p>`);
+    $("dev-box").insertAdjacentHTML("beforeend", pw);
+    if (a.local) $("dev-pw-go").onclick = async () => {
+      try { await postJSON("/api/password", { password: $("dev-pw").value }); $("dev-pw").value = ""; await loadAccess(); status("dev-pw-status", t("pw_saved"), "ok"); }
+      catch (e) { status("dev-pw-status", e.message, "err"); }
+    };
+    if (a.network && a.local && !a.password && !window._pwNag) { window._pwNag = 1; document.querySelector('nav button[data-tab="set"]').click(); $("dev-box").scrollIntoView(); }
+  } catch (e) { $("dev-box").textContent = e.message; }
+}
+$("lib-open").onclick = () => postJSON("/api/open_output", {}).catch(() => {});
+
+/* ---------------- Settings ---------------- */
+async function loadSettings() { const s = await api("/api/settings");
+  for (const [k, id] of [["anthropic_key","s-an"],["elevenlabs_key","s-el"],["replicate_token","s-rp"],["pollinations_key","s-po"]]) $(id + "-v").textContent = s[k] ? t("saved") : "";
+  $("s-out").textContent = s.output; }
+$("s-go").onclick = async () => {
+  try { await postJSON("/api/settings", { anthropic_key: $("s-an").value, elevenlabs_key: $("s-el").value, replicate_token: $("s-rp").value, pollinations_key: $("s-po").value });
+    ["s-an","s-el","s-rp","s-po"].forEach(id => $(id).value = ""); status("s-status", t("done"), "ok"); loadSettings(); loadClones();
+  } catch (e) { status("s-status", e.message, "err"); }
+};
+$("s-clear").onclick = async () => {
+  if (!confirm(t("confirm_keys"))) return;
+  try { await postJSON("/api/settings", { clear: true }); status("s-status", t("keys_removed"), "ok"); loadSettings(); loadClones(); }
+  catch (e) { status("s-status", e.message, "err"); }
+};
+applyLang(); loadSettings(); loadClones(); loadAccess();
+</script>
+</body>
+</html>
