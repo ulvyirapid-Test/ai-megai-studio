@@ -66,6 +66,16 @@ class PublicModeTests(unittest.TestCase):
         self.assertTrue(a["public"])
         self.assertFalse(a["local"])
 
+    def test_story_written_in_the_browser_is_checked(self):
+        p = self.a.post("/api/story/prompt", json={"idea": "a puppy", "scenes": 3}, headers=H).get_json()
+        self.assertIn("a puppy", p["prompt"])
+        self.assertEqual(p["scenes"], 3)
+        text = '```json\n{"title": "T", "scenes": [{"narration": "One.", "image_prompt": "dog"}]}\n```'
+        s = self.a.post("/api/story/check", json={"text": text, "scenes": 3}, headers=H).get_json()
+        self.assertEqual(s["story"]["scenes"][0]["narration"], "One.")
+        bad = self.a.post("/api/story/check", json={"text": "not json", "scenes": 3}, headers=H)
+        self.assertEqual(bad.status_code, 400)
+
     def test_old_visitor_folders_are_removed(self):
         self.put_file(self.a, "a.mp3")
         core.prune_users(studio.USERS, -1)
