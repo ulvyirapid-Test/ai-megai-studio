@@ -1,0 +1,8 @@
+# Your API keys and device password: never share
+settings.json
+access.json
+# Files you made (videos, voices, movies)
+output/
+__pycache__/
+*.pyc
+.venv/

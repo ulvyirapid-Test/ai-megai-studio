@@ -1,0 +1,6 @@
+flask
+yt-dlp
+edge-tts
+requests
+pillow
+anthropic
