@@ -273,6 +273,23 @@ class SettingsTests(unittest.TestCase):
         self.assertFalse(any(core.load_settings().get(k) for k in core.SETTING_KEYS))
 
 
+class OnlineMemoryTests(unittest.TestCase):
+    def test_online_ffmpeg_is_limited_and_output_stays_last(self):
+        from unittest import mock
+        seen = {}
+
+        def fake(cmd, **kw):
+            seen["cmd"] = cmd
+            return mock.Mock(returncode=0)
+        with mock.patch.object(core, "ONLINE", True), mock.patch.object(core.subprocess, "run", fake):
+            core.run([core.FFMPEG, "-y", "-i", "a.mp4", "b.mp4"])
+        self.assertEqual(seen["cmd"][-1], "b.mp4")
+        self.assertIn("-threads", seen["cmd"])
+        with mock.patch.object(core, "ONLINE", False), mock.patch.object(core.subprocess, "run", fake):
+            core.run([core.FFMPEG, "-y", "-i", "a.mp4", "b.mp4"])
+        self.assertNotIn("-threads", seen["cmd"])
+
+
 class VoiceForTextTests(unittest.TestCase):
     def setUp(self):
         self._v = core._VOICES
