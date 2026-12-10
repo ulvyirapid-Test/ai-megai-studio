@@ -96,6 +96,8 @@ NO_FFMPEG = ("ffmpeg is not installed. Install it (Windows: open PowerShell and 
 
 
 def run(cmd, cwd=None):
+    if ONLINE and cmd and cmd[0] == FFMPEG:  # the free server has 512 MB: keep ffmpeg small
+        cmd = [cmd[0], "-filter_threads", "1", *cmd[1:-1], "-threads", "2", cmd[-1]]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd)
     except FileNotFoundError as e:
@@ -952,7 +954,9 @@ def camera_filter(move, dur, size):
             "setsar=1")
 
 
-def make_scene_clip(visual, is_video, audio, captions, text, out, idx, size=(1280, 720)):
+def make_scene_clip(visual, is_video, audio, captions, text, out, idx, size=(1280, 720), fade=0.0):
+    """fade > 0: fade in from and out to black inside the clip (online, where clips are joined
+    without crossfades to stay within the server's memory)."""
     w, h = size
     dur = media_duration(audio) + 0.6
     if is_video:
@@ -966,7 +970,13 @@ def make_scene_clip(visual, is_video, audio, captions, text, out, idx, size=(128
         ass = caption_ass(text, dur, Path(out).with_suffix(".ass"), size)
         fc += f",ass={ass.name}"
     fc += "[v]"
-    run([FFMPEG, "-y", *vin, "-i", str(audio), "-filter_complex", fc, "-map", "[v]", "-map", "1:a",
+    amap = "1:a"
+    if fade:
+        f = min(fade, dur / 4)
+        fc = (fc[:-3] + f",fade=t=in:st=0:d={f:.3f},fade=t=out:st={dur - f:.3f}:d={f:.3f}[v];"
+              f"[1:a]afade=t=in:st=0:d={f:.3f},afade=t=out:st={dur - f:.3f}:d={f:.3f}[a]")
+        amap = "[a]"
+    run([FFMPEG, "-y", *vin, "-i", str(audio), "-filter_complex", fc, "-map", "[v]", "-map", amap,
          "-t", f"{dur:.3f}", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
          "-r", "30", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-b:a", "192k", str(out)],
         cwd=Path(out).parent)
@@ -993,7 +1003,7 @@ def xfade_graph(durations, transition="fade", t=0.5):
 
 def join_clips(clips, out, transition="fade"):
     xf = TRANSITIONS.get(transition)
-    if len(clips) == 1 or not xf:
+    if len(clips) == 1 or not xf or ONLINE:  # online: the fades are already inside each clip
         lst = Path(out).with_suffix(".txt")
         lst.write_text("".join(f"file '{c.as_posix()}'\n" for c in clips), encoding="utf-8")
         run([FFMPEG, "-y", "-f", "concat", "-safe", "0", "-i", str(lst), "-c", "copy", str(out)])
@@ -1133,7 +1143,9 @@ def _render_scene(work, proj, i, progress, new_voice=False, own=None, own_voice=
         seed = proj["seed"] + proj.get("redo", {}).get(str(i), 0) * 7919  # a redo gets a new picture
         visual, is_video = gen_image(prompt, seed, work / f"v{tag}.jpg", size, sub), False
     progress(0.7, "rendering")
-    clip = make_scene_clip(visual, is_video, audio, proj["captions"], text, work / f"s{tag}.mp4", i, size)
+    fade = 0.4 if ONLINE and TRANSITIONS.get(proj["transition"]) else 0.0
+    clip = make_scene_clip(visual, is_video, audio, proj["captions"], text, work / f"s{tag}.mp4", i, size,
+                           fade=fade)
     for old in (proj["visual_files"][i], proj["clip_files"][i]):
         if old and old != visual.name:
             (work / old).unlink(missing_ok=True)
@@ -1162,7 +1174,8 @@ def _finish_movie(work, proj, progress=NOOP):
     if proj["captions"]:  # also give the subtitles as a file, for YouTube/TikTok uploads
         srt, t = [], 0.0
         durs = [media_duration(c) for c in clips]
-        overlap = 0.0 if not TRANSITIONS.get(proj["transition"]) or len(clips) == 1 else min(0.5, min(durs) / 3)
+        overlap = (0.0 if ONLINE or not TRANSITIONS.get(proj["transition"]) or len(clips) == 1
+                   else min(0.5, min(durs) / 3))
         for text, d in zip(proj["scenes"], durs):
             srt.append((t, t + d - 0.6, text))
             t += d - overlap
